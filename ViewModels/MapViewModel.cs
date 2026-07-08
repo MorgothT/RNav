@@ -209,6 +209,7 @@ public partial class MapViewModel : ObservableObject, INavigationAware
         {
             MessageBox.Show($"Error: {ex.Message}");
         }
+        MobilesReady?.Invoke();
     }
 
     private void StatusUpdated(Guid id, string status)
@@ -479,8 +480,8 @@ public partial class MapViewModel : ObservableObject, INavigationAware
 
     public void OnNavigatedTo(object parameter)
     {
-        //InitMobiles();
-        _ = InitMobilesAsync();
+        InitMobiles();
+        //_ = InitMobilesAsync();
         InitDataView();
         InitProjection();
         //MapSettings = MapSettings.GetMapSettings();

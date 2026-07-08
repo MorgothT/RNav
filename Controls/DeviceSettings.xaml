@@ -6,7 +6,8 @@
            xmlns:help="clr-namespace:Mapper_v1.Helpers"  
            xmlns:core="clr-namespace:Mapper_v1.Core;assembly=Mapper_v1.Core"  
            xmlns:local="clr-namespace:Mapper_v1.Controls"   
-           xmlns:converters="clr-namespace:Mapper_v1.Converters"  
+           xmlns:converters="clr-namespace:Mapper_v1.Converters" 
+           xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
            mc:Ignorable="d"   
            Name="DeviceUserControl"
            d:DesignHeight="450" d:DesignWidth="800">  
@@ -53,7 +54,7 @@
 						<TextBlock Text="Connection Type:" Margin="0,3"/>
 						<ComboBox ItemsSource="{help:Enum core:ConnectionType}" SelectedItem="{Binding PortConfig.Type}" Margin="5,0" VerticalAlignment="Center"/>
 					</StackPanel>
-					<local:SerialPortSettingsControl DataContext="{Binding PortConfig}">
+                    <local:SerialPortSettingsControl DataContext="{Binding PortConfig}">
 						<local:SerialPortSettingsControl.Style>
 							<Style TargetType="local:SerialPortSettingsControl">
 								<Setter Property="Visibility" Value="Collapsed"/>
@@ -80,11 +81,22 @@
 							</Style>
 						</local:NetworkSettingsControl.Style>
 					</local:NetworkSettingsControl>
-					<!-- For debug only 
+                    <!-- For debug only 
 			   <TextBlock Text="{Binding PortConfig.PortName}"/>  
 			   -->
 				</StackPanel>
-			</Grid>
+                <!-- NTRIP Settings Button -->
+                <GroupBox Grid.Column="1" Header="NTRIP" Margin="{StaticResource XXSmallBottomMargin}">
+                    <DockPanel>
+                        <Button x:Name="NtripSettingsButton" 
+                                Content="Settings"
+                                DockPanel.Dock="Bottom"
+                                Style="{StaticResource MahApps.Styles.Button}"
+                                Click="NtripSettingsButton_Click"/>
+                        <mah:ToggleSwitch x:Name="NtripToggle" IsOn="{Binding NtripConfig.IsEnabled, UpdateSourceTrigger=Default}"/>
+                    </DockPanel>
+                </GroupBox>
+            </Grid>
             <!-- IMPROVE: Move ui to NMEA specific user control -->
             <Grid Grid.Row="5">  
                <Grid.ColumnDefinitions>  

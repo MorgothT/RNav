@@ -112,6 +112,7 @@ public partial class MobilesViewModel : ObservableObject, INavigationAware
     [RelayCommand(CanExecute = nameof(CanAddDevice))]
     private void AddDevice(object type)
     {
+        // INFO: add different devices implementation here, for now only NMEA device is supported
         switch (type)
         {
             //case DeviceType.None:
@@ -123,7 +124,6 @@ public partial class MobilesViewModel : ObservableObject, INavigationAware
                 return;
         }
         //SelectedDevice = new NmeaDeviceConfig();    
-        // TODO: diffrent devices imp...
         SelectedMobile.DeviceConfigs.Add((IDeviceConfig)SelectedDevice);
     }
     private bool CanAddDevice()

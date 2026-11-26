@@ -96,7 +96,7 @@
   
   <ItemGroup>
     <PackageReference Include="BitMiracle.LibTiff.NET" Version="2.4.660" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="DotSpatial.Projections" Version="4.0.656" />
     <PackageReference Include="GeoAPI.CoordinateSystems" Version="1.7.5" />
     <PackageReference Include="MahApps.Metro" Version="2.4.11" />
@@ -106,14 +106,15 @@
     <PackageReference Include="Mapsui.Wpf" Version="4.1.9" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="9.0.10" />
     <PackageReference Include="netDxf" Version="2023.11.10" />
-    <PackageReference Include="NuGet.CommandLine" Version="7.3.1">
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="NuGet.CommandLine" Version="7.6.0">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="ProjNet" Version="2.1.0" />
-    <PackageReference Include="System.IO.Ports" Version="10.0.7" />
+    <PackageReference Include="System.IO.Ports" Version="10.0.9" />
     <PackageReference Include="System.Net.Sockets" Version="4.3.0" />
-    <PackageReference Include="Velopack" Version="0.0.1298" />
+    <PackageReference Include="Velopack" Version="1.2.0" />
   </ItemGroup>
   
   <ItemGroup>

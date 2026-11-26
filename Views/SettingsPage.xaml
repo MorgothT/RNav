@@ -429,6 +429,48 @@
                         
                     </Grid>
                 </GroupBox>
+                <GroupBox Header="Fence Settings">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="auto"/>
+                            <ColumnDefinition Width="auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="auto"/>
+                            <RowDefinition Height="auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Fence:" Grid.Column="0" Grid.Row="0"/>
+                        <CheckBox Content="Inside" Grid.Column="0" Grid.Row="1"
+                                  IsChecked="{Binding MapSettings.FenceInside}"
+                                  HorizontalAlignment="Right">
+                            <i:Interaction.Triggers>
+                                <i:EventTrigger EventName="Checked">
+                                    <i:InvokeCommandAction Command="{Binding SaveSettingsCommand}"/>
+                                </i:EventTrigger>
+                            </i:Interaction.Triggers>
+                        </CheckBox>
+                        <Button Command="{Binding RemoveFenceCommand}" Style="{StaticResource MahApps.Styles.Button.ToolBar}"
+                                Grid.Row="0" Grid.Column="2" Padding="0" Width="30" HorizontalAlignment="Right">
+                            <Label FontFamily="Segoe Fluent Icons" Content="&#xE711;" FontSize="24" FontWeight="Light" Padding="0"/>
+                        </Button>
+                        <Button Command="{Binding BrowseFenceCommand}" Style="{StaticResource MahApps.Styles.Button.ToolBar}"
+                                Grid.Row="0" Grid.Column="3" Padding="0" Width="30" HorizontalAlignment="Right">
+                            <Label FontFamily="Segoe Fluent Icons" Content="&#xE8B7;" FontSize="24" FontWeight="Light" Padding="0"/>
+                        </Button>
+                        
+                        <TextBlock Text="{Binding MapSettings.FenceArea.UserData}"
+                                 HorizontalAlignment="Left"
+                                 Grid.Column="1" Grid.Row="0">
+                            <!--<i:Interaction.Triggers>
+                                <i:EventTrigger EventName="LostFocus">
+                                    <i:InvokeCommandAction Command="{Binding SaveSettingsCommand}"/>
+                                </i:EventTrigger>
+                            </i:Interaction.Triggers>-->
+                        </TextBlock>
+                    </Grid>
+                </GroupBox>
             </StackPanel>
         </Grid>
     </ScrollViewer>

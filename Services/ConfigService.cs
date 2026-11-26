@@ -24,7 +24,8 @@ public class ConfigService : IConfigService
     private readonly JsonSerializerOptions _jsonOptions = new()
     {
         WriteIndented = true,
-        PropertyNameCaseInsensitive = true
+        PropertyNameCaseInsensitive = true,
+        NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals,
     };
     public ConfigService(IFileService fileService)
     {
@@ -52,6 +53,7 @@ public class ConfigService : IConfigService
             await SaveMapSettingsAsync();
         }
         MapConfig.ProjectionList = ProjectProjections.GetProjections();
+        MapConfig.FenceArea = Fence.LoadFromFile(MapConfig.FencePath);
 
         // 2. Load Mobile Settings Async
         string mobileSettingsPath = Path.Combine(_settingsFolder, _mobileFilename);
@@ -214,7 +216,10 @@ public class ConfigService : IConfigService
             TargetList = [],
             LastTrail = [],
             PointSettings = new() { Color = System.Windows.Media.Colors.Red, Size = 10 },
-            TargetSettings = new() { TargetRadius = 10, TargetColor = System.Windows.Media.Colors.Green, TargetOpacity = 0.25f }
+            TargetSettings = new() { TargetRadius = 10, TargetColor = System.Windows.Media.Colors.Green, TargetOpacity = 0.25f },
+            FenceArea = null,
+            FencePath = null,
+            FenceInside = true
         };
         return defaults;
     }

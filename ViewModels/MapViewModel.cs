@@ -12,6 +12,7 @@ using Mapper_v1.Models;
 using Mapper_v1.Views;
 using Mapsui;
 using Mapsui.Projections;
+using NetTopologySuite.Geometries.Utilities;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -41,8 +42,12 @@ public partial class MapViewModel : ObservableObject, INavigationAware
     private ObservableCollection<Mobile> mobiles;
     [ObservableProperty]
     private ObservableCollection<DataViewItem> dataViewItems = new();
+    [ObservableProperty]
+    private ObservableCollection<string> fenceOffenders = new();
+    [ObservableProperty]
+    private bool fenceAlarmActive;
 
-    private PropertyChangedEventHandler mobileDataChanged;
+    //private PropertyChangedEventHandler mobileDataChanged;
     
 
     private string ProjectCRS;
@@ -55,6 +60,7 @@ public partial class MapViewModel : ObservableObject, INavigationAware
     // 1. Maintain a strong typed dictionary reference to handlers per Mobile ID 
     // to cleanly find and remove them when unbinding the view.
     private readonly Dictionary<Guid, PropertyChangedEventHandler> _propertyHandlers = new();
+    private readonly Dictionary<Guid, string> _fenceOffendersById = new();
 
     private readonly IConfigService _configService;
     public MapViewModel(IConfigService configService)
@@ -167,8 +173,6 @@ public partial class MapViewModel : ObservableObject, INavigationAware
                 mobile.StatusChanged += StatusUpdated;
 
                 mobile.InitDevices();
-                // Binds perfectly now because the signatures match Action<Guid, string>
-
                 // Unique per-mobile lambda reference cached in dictionary for safe detachment later
                 PropertyChangedEventHandler handler = (sender, e) =>
                 {
@@ -182,10 +186,8 @@ public partial class MapViewModel : ObservableObject, INavigationAware
                     }
                     UpdateDataView(mobile.Id);
                 };
-
                 _propertyHandlers[mobile.Id] = handler;
                 mobile.Data.PropertyChanged += handler;
-                
                 //StatusUpdated;
                 //mobileDataChanged = (sender, e) =>
                 //{
@@ -299,6 +301,62 @@ public partial class MapViewModel : ObservableObject, INavigationAware
         LogLocation(mobileId, currentLocation);
         // Notify the view
         PositionChanged?.Invoke(mobileId);
+        CheckFence(mobileId, position);
+    }
+
+    private void CheckFence(Guid mobileId, Position position)
+    {
+        Mobile mobile = Mobiles.FirstOrDefault(m => m.Id == mobileId);
+        if (mobile == null)
+        {
+            return;
+        }
+        bool isOffender = false;
+        if (MapSettings.FenceArea != null && MapSettings.FenceArea.IsValid)
+        {
+            bool isInsideFence = MapSettings.FenceArea.Contains(new NetTopologySuite.Geometries.Point(position.East, position.North));
+            isOffender = MapSettings.FenceInside ? !isInsideFence : isInsideFence;
+        }
+
+        void UpdateAlarm()
+        {
+            if (isOffender)
+            {
+                if (_fenceOffendersById.TryGetValue(mobileId, out string previousName))
+                {
+                    int previousIndex = FenceOffenders.IndexOf(previousName);
+                    if (previousIndex >= 0)
+                    {
+                        FenceOffenders[previousIndex] = mobile.Name;
+                    }
+                }
+                else
+                {
+                    FenceOffenders.Add(mobile.Name);
+                }
+                _fenceOffendersById[mobileId] = mobile.Name;
+            }
+            else if (_fenceOffendersById.Remove(mobileId, out string offenderName))
+            {
+                int offenderIndex = FenceOffenders.IndexOf(offenderName);
+                if (offenderIndex >= 0)
+                {
+                    FenceOffenders.RemoveAt(offenderIndex);
+                }
+            }
+
+            FenceAlarmActive = FenceOffenders.Count > 0;
+        }
+
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.CheckAccess())
+        {
+            dispatcher.Invoke(UpdateAlarm);
+        }
+        else
+        {
+            UpdateAlarm();
+        }
     }
 
     /// <summary>
@@ -346,7 +404,7 @@ public partial class MapViewModel : ObservableObject, INavigationAware
     {
         if (item.Type == typeof(double))
         {
-            if (item.DisplayName == "Latitude" || item.DisplayName == "Longitude")
+            if (item.DisplayName.Contains("Latitude") || item.DisplayName.Contains("Longitude"))
             {
                 // Format Lat/Lon values to type in settings
                 item.Value = ((double)current).FormatLatLong(MapSettings.DegreeFormat);
@@ -418,7 +476,6 @@ public partial class MapViewModel : ObservableObject, INavigationAware
     private void AddDefaultDataViewItems()
     {
         DataViewItems.Add(new DataViewItem("LOGGING", typeof(bool),DataViewItem.SystemId, false));
-
     }
     internal void OnSelectedTargetChanged(Target newTarget)
     {
@@ -497,7 +554,6 @@ public partial class MapViewModel : ObservableObject, INavigationAware
             {
                 // Detach Action<Guid, string> pointer using matching signature
                 mobile.StatusChanged -= StatusUpdated;
-
                 // Detach PropertyChanged handlers safely using stored delegate targets
                 if (_propertyHandlers.TryGetValue(mobile.Id, out var handler))
                 {
@@ -515,6 +571,4 @@ public partial class MapViewModel : ObservableObject, INavigationAware
             throw;
         }
     }
-
-    
 }

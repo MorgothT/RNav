@@ -4,6 +4,7 @@ using Mapper_v1.Core;
 using Mapper_v1.Projections;
 using Microsoft.Win32;
 using netDxf.Header;
+using NetTopologySuite.Geometries;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Text.Json;
@@ -15,8 +16,9 @@ namespace Mapper_v1.Models;
 
 public partial class MapSettings : ObservableObject
 {
-    [JsonIgnore]
     [ObservableProperty]
+    [property:JsonIgnore]
+
     private List<string> projectionList;
     [ObservableProperty]
     private string currentProjection;
@@ -40,6 +42,14 @@ public partial class MapSettings : ObservableObject
     private List<TimedPoint> lastTrail;
     [ObservableProperty]
     private int selectedTargetId;
+    
+    [ObservableProperty]
+    [property: JsonIgnore]
+    private Polygon fenceArea;
+    [ObservableProperty]
+    private bool fenceInside;
+    [ObservableProperty]
+    private string fencePath;
 
     // App Settings in other screens
     [ObservableProperty]
@@ -124,6 +134,10 @@ public partial class MapSettings : ObservableObject
             Shape = PointShape.CircleCross,
             Size = 10
         };
+        defaultSettings.FenceArea = null;
+        defaultSettings.FenceInside = true;
+        defaultSettings.FencePath = null;
+
         return defaultSettings;
     }
     //public bool SaveMapSettings(string path = null)

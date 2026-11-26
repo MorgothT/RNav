@@ -267,6 +267,21 @@ public partial class MapPage : Page
             osm.Name = "MapOvelay";
             MapControl.Map.Layers.Insert(0, osm);
         }
+        if (vm.MapSettings.FenceArea != null)
+        {
+            var fenceFeature = vm.MapSettings.FenceArea.ToProjectedFeature(ProjectCRS, MapControl.Map.CRS);
+            var fenceLayer = new MemoryLayer()
+            {
+                Name = "Fence",
+                Features = new[] { fenceFeature },
+                Style = new VectorStyle
+                {
+                    Fill = new Brush { Color = Color.Transparent},
+                    Outline = new Pen { Color = Color.OrangeRed, Width = 2 }
+                }
+            };
+            MapControl.Map.Layers.Add(fenceLayer);
+        }
         AddCharts();
         LoadLastTrail();
         if (vm.MapSettings.ShowTargets == true) 
@@ -286,36 +301,44 @@ public partial class MapPage : Page
     {
         foreach (var chart in vm.MapSettings.ChartItems)
         {
-            if (ProjectProjections.GetProjections().Contains(chart.Projection) == false)
-                chart.Projection = ProjectProjections.GetProjections()[0];
-            if (chart.Enabled == false) continue;   //Skiping inactive charts
-            if (File.Exists(chart.Path))
+            try
             {
-                switch (chart.ChartType)
+                if (ProjectProjections.GetProjections().Contains(chart.Projection) == false)
+                    chart.Projection = ProjectProjections.GetProjections()[0];
+                if (chart.Enabled == false) continue;   //Skiping inactive charts
+                if (File.Exists(chart.Path))
                 {
-                    case ChartType.Shapefile:
-                        MapControl.Map.Layers.Add(CreateShpLayer(chart));
-                        break;
-                    case ChartType.Geotiff:
-                        MapControl.Map.Layers.Add(CreateTiffLayer(chart));
-                        break;
-                    case ChartType.Dxf:
-                        if (DxfDocument.CheckDxfFileVersion(chart.Path) < DxfVersion.AutoCad2000)
-                        {
-                            MessageBox.Show($"Error: {chart.Path}\nMinimum DXF version is AutoCad2000 !");
+                    switch (chart.ChartType)
+                    {
+                        case ChartType.Shapefile:
+                            MapControl.Map.Layers.Add(CreateShpLayer(chart));
                             break;
-                        }
-                        else
-                        {
-                            MapControl.Map.Layers.Add(CreateDxfLayer(chart));
+                        case ChartType.Geotiff:
+                            MapControl.Map.Layers.Add(CreateTiffLayer(chart));
                             break;
-                        }
-                    case ChartType.Ecw:
-                        MapControl.Map.Layers.Add(CreateEcwLayer(chart));
-                        break;
-                    default:
-                        break;
+                        case ChartType.Dxf:
+                            if (DxfDocument.CheckDxfFileVersion(chart.Path) < DxfVersion.AutoCad2000)
+                            {
+                                MessageBox.Show($"Error: {chart.Path}\nMinimum DXF version is AutoCad2000 !");
+                                break;
+                            }
+                            else
+                            {
+                                MapControl.Map.Layers.Add(CreateDxfLayer(chart));
+                                break;
+                            }
+                        case ChartType.Ecw:
+                            MapControl.Map.Layers.Add(CreateEcwLayer(chart));
+                            break;
+                        default:
+                            break;
+                    }
                 }
+            } 
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error adding chart layer: {chart.Path}\n{ex.Message}");
+                //throw new Exception("Error adding chart layer: " + chart.Path, ex);
             }
         }
     }
@@ -713,6 +736,13 @@ public partial class MapPage : Page
         measureStart = null;
         MapControl.Refresh();
     }
+    private void ClearMeasurements()
+    { 
+        //measurementLayer.Clear();
+        Distance.Text = "";
+        Bearing.Text = "";
+    }
+        
     private void RemoveTargetFeature(IFeature feature)
     {
         if (feature is null) { return; }
@@ -891,18 +921,25 @@ public partial class MapPage : Page
         ProjectionDefaults.Projection.Project(MapControl.Map.CRS, ProjectCRS, worldPosition);                        // Project CRS
         MousePosX.Text = $"{worldPosition.X:F2}";
         MousePosY.Text = $"{worldPosition.Y:F2}";
-        if (vm.MeasurementMode && measureStart is not null)
+        if (vm.MeasurementMode)
         {
-            double bearing = measureStart.CalcBearing(worldPosition);
-            double distance = measureStart.Distance(worldPosition);
+            if (measureStart is not null)
+            {
+                double bearing = measureStart.CalcBearing(worldPosition);
+                double distance = measureStart.Distance(worldPosition);
 
-            Distance.Text = $"{distance:F2}";
-            Bearing.Text = $"{bearing:F2}";
-            DrawLine(worldPosition);
-            MapControl.Refresh();
+                Distance.Text = $"{distance:F2}";
+                Bearing.Text = $"{bearing:F2}";
+                DrawLine(worldPosition);
+                MapControl.Refresh();
+            }
+        }
+        else
+        {
+            ClearMeasurements();
         }
     }
-
+    // TODO: Add functionality to record the NMEA data to a file for later analysis
     private void RecordBtn_Click(object sender, RoutedEventArgs e)
     {
         RecordEnabled = RecordLine.IsChecked.Value;
@@ -919,11 +956,24 @@ public partial class MapPage : Page
         // toggle tracking for the primary mobile
         MobileLayers.First().Value.IsCentered = ToggleTracking.IsChecked.Value;
         SaveMapControlState();
+        // Center the map on the primary mobile's location if tracking is enabled
+        if (ToggleTracking.IsChecked.Value)
+        {
+            MapControl.Map.Navigator.CenterOn(MobileLayers.First().Value.MyLocation);
+        }
+    }
+    private void ToggleNoseUp_Checked(object sender, RoutedEventArgs e)
+    {
+        //MapControl.Map.Navigator.RotateTo(MobileLayers.First().Value.Direction);
+        UpdateMobileDirection(MobileLayers.First().Value.MobileId);
+        SaveMapControlState();
     }
     private void ToggleNoseUp_Unchecked(object sender, RoutedEventArgs e)
     {
-        MapControl.Map.Navigator.RotateTo(Properties.MapControl.Default.Rotation);
+        MapControl.Map.Navigator.RotateTo(0);
         SaveMapControlState();
+        UpdateMobileDirection(MobileLayers.First().Value.MobileId);
+        
     }
     private void SelectedColorChanged(object sender, RoutedPropertyChangedEventArgs<System.Windows.Media.Color?> e)
     {
@@ -988,5 +1038,21 @@ public partial class MapPage : Page
     }
     #endregion
 
+    private void ToggleMeasure_Click(object sender, RoutedEventArgs e)
+    {
+        if (vm.MeasurementMode)
+        {
+            measurementLayer.Clear();
+            measureStart = null;
+            ClearMeasurements();
+            MapControl.Cursor = Cursors.Cross;
+        }
+        else
+        {
+            measurementLayer.Clear();
+            MapControl.Refresh();
+            MapControl.Cursor = Cursors.Arrow;
+        }
+    }
 }
 

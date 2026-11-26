@@ -116,7 +116,7 @@
                                    FontSize="24"
                                    FontWeight="Light"/>
                             </ToggleButton>
-                            <ToggleButton x:Name="ToggleNoseUp" ToolTip="Nose Up" Margin="1" Padding="0" Unchecked="ToggleNoseUp_Unchecked">
+                            <ToggleButton x:Name="ToggleNoseUp" ToolTip="Nose Up" Margin="1" Padding="0" Unchecked="ToggleNoseUp_Unchecked" Checked="ToggleNoseUp_Checked">
                                 <Label FontFamily="RNav" Content="&#xE71f;"
                                    FontSize="24" FontWeight="Light"/>
                                 <!--<ToggleButton.Style>
@@ -131,7 +131,7 @@
                             </ToggleButton.Style>-->
                             </ToggleButton>
                             <ToggleButton x:Name="ToggleMeasure" ToolTip="Measure Tool" Margin="1" Padding="0" 
-                                      IsChecked="{Binding MeasurementMode}" Command="{Binding MeasureCommand}">
+                                      IsChecked="{Binding MeasurementMode}" Command="{Binding MeasureCommand}" Click="ToggleMeasure_Click">
                                 <Label FontFamily="RNav" Content="&#xE708;"
                                    FontSize="24"
                                    FontWeight="Light"/>
@@ -178,6 +178,67 @@
                             VerticalAlignment="Bottom" HorizontalAlignment="left">
                     <TextBlock Name="FeatureInfo" TextWrapping="Wrap"/>
                 </Border>-->
+                <Border Panel.ZIndex="10"
+                        VerticalAlignment="Top"
+                        HorizontalAlignment="Center"
+                        Margin="8"
+                        Padding="12,6"
+                        Background="#CCB00000"
+                        BorderBrush="White"
+                        BorderThickness="2"
+                        CornerRadius="4"
+                        Visibility="{Binding FenceAlarmActive, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding FenceAlarmActive}" Value="True">
+                                    <DataTrigger.EnterActions>
+                                        <BeginStoryboard x:Name="FenceAlarmBlink">
+                                            <Storyboard RepeatBehavior="Forever">
+                                                <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                 From="1" To="0.45"
+                                                                 Duration="0:0:0.5"
+                                                                 AutoReverse="True" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.EnterActions>
+                                    <DataTrigger.ExitActions>
+                                        <StopStoryboard BeginStoryboardName="FenceAlarmBlink" />
+                                    </DataTrigger.ExitActions>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel>
+                        <TextBlock Text="FENCE ALARM"
+                                   Foreground="White"
+                                   FontWeight="Bold"
+                                   HorizontalAlignment="Center" />
+                        
+                            <ItemsControl ItemsSource="{Binding FenceOffenders}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                    <Border BorderBrush="#CCCC0000"
+                                            Background="#CCB00000"
+                                            BorderThickness="1"
+                                            CornerRadius="4"
+                                            Padding="6,4"
+                                            Margin="4,2">
+                                        <TextBlock Text="{Binding}"
+                                                   Foreground="White"
+                                                   FontWeight="DemiBold" />
+                                    </Border>
+                                </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        
+                    </StackPanel>
+                </Border>
             </Grid>
             <Expander Name="DataDisplayPanel" ExpandDirection="Left" Grid.Column="1">
                 <Expander.Header>
@@ -205,11 +266,13 @@
             <TextBlock Text="Cursur Y:" VerticalAlignment="Center" Margin="{StaticResource SmallRightMargin}"/>
             <TextBlock x:Name="MousePosY" Text="" VerticalAlignment="Center" FontSize="14" IsEnabled="False" FontWeight="Bold"/>
             <Separator Style="{StaticResource MahApps.Styles.Separator.StatusBar}" Margin="{StaticResource SmallLeftRightMargin}"/>
-            <TextBlock Text="Distance:" VerticalAlignment="Center" Margin="{StaticResource SmallRightMargin}"/>
-            <TextBlock x:Name="Distance" Text="" VerticalAlignment="Center" FontSize="14" IsEnabled="False" FontWeight="Bold" Foreground="Green"/>
-            <Separator Style="{StaticResource MahApps.Styles.Separator.StatusBar}" Margin="{StaticResource SmallLeftRightMargin}"/>
-            <TextBlock Text="Bearing:" VerticalAlignment="Center" Margin="{StaticResource SmallRightMargin}"/>
-            <TextBlock x:Name="Bearing" Text="" VerticalAlignment="Center" FontSize="14" IsEnabled="False" FontWeight="Bold" Foreground="Green"/>
+            <StackPanel Orientation="Horizontal" Visibility="{Binding MeasurementMode,Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock Text="Distance:" VerticalAlignment="Center" Margin="{StaticResource SmallRightMargin}"/>
+                <TextBlock x:Name="Distance" Text="" VerticalAlignment="Center" FontSize="14" IsEnabled="False" FontWeight="Bold" Foreground="Green"/>
+                <Separator Style="{StaticResource MahApps.Styles.Separator.StatusBar}" Margin="{StaticResource SmallLeftRightMargin}"/>
+                <TextBlock Text="Bearing:" VerticalAlignment="Center" Margin="{StaticResource SmallRightMargin}"/>
+                <TextBlock x:Name="Bearing" Text="" VerticalAlignment="Center" FontSize="14" IsEnabled="False" FontWeight="Bold" Foreground="Green"/>
+            </StackPanel>
         </StackPanel>
     </Grid>
 </Page>

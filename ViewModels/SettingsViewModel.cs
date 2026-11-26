@@ -9,6 +9,9 @@ using Mapper_v1.Services;
 using Mapper_v1.Views;
 using Microsoft.Extensions.Options;
 using Microsoft.Win32;
+using NetTopologySuite.Geometries;
+using NetTopologySuite.Utilities;
+using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using Velopack;
@@ -72,6 +75,37 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
             MapSettings.LogDirectory = ofd.FolderName;
         }
     }
+    [RelayCommand]
+    private void BrowseFence()
+    {
+        var ofd = new OpenFileDialog()
+        {
+            Multiselect = false,
+            Filter = "CSV Files (*.csv)|*.csv|KML files (*.kml)|*.kml|All files (*.*)|*.*",
+        };
+        if (ofd.ShowDialog() == true)
+        {
+            MapSettings.FencePath = ofd.FileName;
+            MapSettings.FenceArea = Fence.LoadFromFile(MapSettings.FencePath);
+            if (MapSettings.FenceArea == null)
+            {
+                MessageBox.Show("Failed to parse the fence file. Please check the file format.", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MapSettings.FencePath = null;
+            }
+            else
+            {
+                SaveSettings();
+            }
+        }
+    }
+    [RelayCommand]
+    private void RemoveFence()
+    {
+        MapSettings.FenceArea = null;
+        MapSettings.FencePath = null;
+        SaveSettings();
+    }
+
     [RelayCommand(CanExecute =nameof(CanUpdate))]
     private async Task Update()
     {
@@ -187,7 +221,6 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
             mgr.WaitExitThenApplyUpdates(newVersion.TargetFullRelease, restart: false);
 
     }
-
     public void OnNavigatedTo(object parameter)
     {
         VersionDescription = $"{Properties.Resources.AppDisplayName} - {_applicationInfoService.GetVersion().ToString(3)}";

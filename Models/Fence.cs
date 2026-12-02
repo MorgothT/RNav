@@ -12,7 +12,7 @@ namespace Mapper_v1.Models
         /// </summary>
         /// <param name="fencePath"></param>
         /// <returns>An array of coordinates representing the polygon, or null if parsing fails</returns>
-        public static Coordinate[]? ParsePolygon(string fencePath)
+        public static Coordinate[] ParsePolygon(string fencePath)
         {
             try
             {

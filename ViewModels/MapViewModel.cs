@@ -1,9 +1,9 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using ControlzEx.Standard;
 using Mapper_v1.Contracts.Services;
 using Mapper_v1.Contracts.ViewModels;
 using Mapper_v1.Core;
+using Mapper_v1.Core.Contracts.Services;
 using Mapper_v1.Core.Models;
 using Mapper_v1.Core.Models.DataStruct;
 using Mapper_v1.Core.Projections;
@@ -12,7 +12,6 @@ using Mapper_v1.Models;
 using Mapper_v1.Views;
 using Mapsui;
 using Mapsui.Projections;
-using NetTopologySuite.Geometries.Utilities;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -46,12 +45,15 @@ public partial class MapViewModel : ObservableObject, INavigationAware
     private ObservableCollection<string> fenceOffenders = new();
     [ObservableProperty]
     private bool fenceAlarmActive;
-
+    [ObservableProperty]
+    private bool loggingEnabled = false;
     //private PropertyChangedEventHandler mobileDataChanged;
-    
+
 
     private string ProjectCRS;
     private Target currentTarget;
+    private string lineName;
+    private Guid _primeryMobileId;
 
     public event Action<Guid> PositionChanged;
     public event Action<Guid> HeadingChanged;
@@ -63,12 +65,15 @@ public partial class MapViewModel : ObservableObject, INavigationAware
     private readonly Dictionary<Guid, string> _fenceOffendersById = new();
 
     private readonly IConfigService _configService;
-    public MapViewModel(IConfigService configService)
+    private readonly IRawLogger _rawLogger;
+    public MapViewModel(IConfigService configService, IRawLogger rawLogger)
     {
         _configService = configService;
+        _rawLogger = rawLogger;
 
         // FIX: Load Mobiles from settings so that they are available when the view is initialized
         Mobiles = MobileSettings.Mobiles;
+        //_primeryMobileId = Mobiles.FirstOrDefault(m => m.IsPrimery)?.Id ?? Guid.Empty;
     }
     
     private void InitProjection()
@@ -184,6 +189,14 @@ public partial class MapViewModel : ObservableObject, INavigationAware
                     {
                         OnMobileHeadingChanged(mobile.Id, mobile.Data.Motion.Heading);
                     }
+                    else if (e.PropertyName == nameof(Depth))
+                    {
+                        OnMobileDepthChanged(mobile.Id, mobile.Data.Depth);
+                    }
+                    else if (e.PropertyName == nameof(MobileData.RawMessage))
+                    {
+                        OnMobileRawChanged(mobile.Id, mobile.Data.RawMessage);
+                    }
                     UpdateDataView(mobile.Id);
                 };
                 _propertyHandlers[mobile.Id] = handler;
@@ -211,12 +224,13 @@ public partial class MapViewModel : ObservableObject, INavigationAware
         {
             MessageBox.Show($"Error: {ex.Message}");
         }
+        _primeryMobileId = Mobiles.FirstOrDefault(m => m.IsPrimery)?.Id ?? Guid.Empty;
         MobilesReady?.Invoke();
     }
 
     private void StatusUpdated(Guid id, string status)
     {
-        Trace.WriteLine($"Mobile {Mobiles.First(m => m.Id == id).Name} - Status: {status}");
+        Debug.WriteLine($"Mobile {Mobiles.First(m => m.Id == id).Name}: {status}");
     }
 
     private void UpdateDataView(Guid id)
@@ -244,13 +258,11 @@ public partial class MapViewModel : ObservableObject, INavigationAware
             {
                 object current = null;
                 // Handle system-wide properties
+                if (item.Name == "LOGGING")
+                {
+                    item.Value = LoggingEnabled? "ON" : "OFF";
+                }
 
-                // TODO: subscribe to View enabling logging
-                //if (item.Name == "LOGGING")
-                //{
-                //    //item.Value = ;
-                //}
-                
                 // handle Traget properties
                 if (item.Name.StartsWith("Target "))
                 {
@@ -299,11 +311,33 @@ public partial class MapViewModel : ObservableObject, INavigationAware
         TimedPoint currentLocation = new TimedPoint(position.East, position.North, Mobiles.Single(m=>m.Id == mobileId).Data.Time.DateTime.ToLocalTime());
         // Log the location to a file
         LogLocation(mobileId, currentLocation);
+        if (mobileId == _primeryMobileId && LoggingEnabled)
+        {
+            // log position to the current line file
+            LogLine(currentLocation.ToString());
+        }
         // Notify the view
         PositionChanged?.Invoke(mobileId);
         CheckFence(mobileId, position);
     }
-
+    private void OnMobileDepthChanged(Guid id, Depth depth)
+    {
+        Debug.WriteLine($"Mobile {Mobiles.FirstOrDefault(x => x.Id == id)?.Name} - Depth: {depth.Meters}m");
+        // TODO: Implement depth alarm logic here
+        // Check if the depth is below a certain threshold and trigger an alarm if necessary
+        // per mobile depth alarm settings
+    }
+    private void OnMobileRawChanged(Guid id, string rawMessage)
+    {
+        // TODO: Implement raw message handling logic here
+        // Handle raw message changes if needed
+        // For example, you could log the raw message or update a UI element
+        if (id == _primeryMobileId && LoggingEnabled)
+        {
+            // log raw message to the current line file
+            LogLine(rawMessage);
+        }
+    }
     private void CheckFence(Guid mobileId, Position position)
     {
         Mobile mobile = Mobiles.FirstOrDefault(m => m.Id == mobileId);
@@ -369,7 +403,7 @@ public partial class MapViewModel : ObservableObject, INavigationAware
     /// <param name="gpsPoint">The GPS coordinates of the mobile device, represented as an <see cref="MPoint"/> object.</param>
     private void LogLocation(Guid mobileId, TimedPoint point)
     {
-        string mobileName = Mobiles.Where(m => m.Id == mobileId).FirstOrDefault()?.Name ?? "UnknownMobile";
+        string mobileName = Mobiles.FirstOrDefault(m => m.Id == mobileId)?.Name ?? "UnknownMobile";
         string logPath = @$"{MapSettings.LogDirectory}\{DateTime.Today.ToString("yyyyMMdd")}_{mobileName}.log";
         if (!Directory.Exists(MapSettings.LogDirectory))
         {
@@ -399,6 +433,14 @@ public partial class MapViewModel : ObservableObject, INavigationAware
         // Create a new TimedPoint with the projected coordinates and the local time
         TimedPoint point = new TimedPoint(gpsPoint.X, gpsPoint.Y, mobileData.Time.DateTime.ToLocalTime());
         File.AppendAllText(logPath, $"{point.ToLocalTime()}\n");
+    }
+    private void LogLine(string data)
+    {
+        _rawLogger.LogLine(data);
+    
+        // Log the line to a file
+        // TODO: Implement the logic to log the line to a file
+        Debug.WriteLine($"Logging {lineName} with data: {data}");
     }
     private object FormatData(DataViewItem item, object current)
     {
@@ -527,11 +569,34 @@ public partial class MapViewModel : ObservableObject, INavigationAware
         //}
         SaveDataViewItems();
     }
-
     [RelayCommand]
     public async Task SaveMapSettingsAsync()
     {
         await _configService.SaveMapSettingsAsync();
+    }
+    [RelayCommand]
+    public void ToggleLogging()
+    {
+        //LoggingEnabled = !LoggingEnabled;
+        // Update the DataViewItem for logging
+        //var loggingItem = DataViewItems.FirstOrDefault(item => item.Name == "LOGGING");
+        //if (loggingItem != null)
+        //{
+        //    loggingItem.Value = LoggingEnabled ? "ON" : "OFF";
+        //}
+        switch (LoggingEnabled)
+        {
+            case true:
+                // start a logging task to log a line to file with date-time in the name
+                lineName = $"{DateTime.Now:yyyyMMdd_HHmmss}.raw";
+                _rawLogger?.StartLogging(Path.Combine(MapSettings.LogDirectory, lineName));
+                break;
+            case false:
+                // stop logging
+                lineName = string.Empty;
+                _rawLogger?.StopLogging();
+                break;
+        }
     }
     #endregion
 
@@ -565,6 +630,7 @@ public partial class MapViewModel : ObservableObject, INavigationAware
                 }
                 mobile.Dispose();
             }
+            _rawLogger?.Dispose();
         }
         catch (Exception)
         {

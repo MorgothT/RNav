@@ -60,7 +60,7 @@
                 <Border VerticalAlignment="Top" HorizontalAlignment="Left">
                     <DockPanel Name="SideBar" LastChildFill="False">
                         <StackPanel Name="LineControl" Orientation="Horizontal" DockPanel.Dock="Top">
-                            <ToggleButton x:Name="RecordLine" Margin="1" Padding="0" Click="RecordBtn_Click">
+                            <ToggleButton Margin="1" Padding="0" IsChecked="{Binding LoggingEnabled}" Command="{Binding ToggleLoggingCommand}">
                                 <ToggleButton.Style>
                                     <Style TargetType="ToggleButton" BasedOn="{StaticResource MahApps.Styles.ToggleButton}">
                                         <Style.Triggers>
@@ -98,7 +98,7 @@
                                     </Style>
                                 </ToggleButton.Style>
                             </ToggleButton>
-                            <Button x:Name="AddTarget" Margin="1" Padding="0" ToolTip="Add Target At Current Position" Click="AddTarget_Click">
+                            <Button x:Name="AddTarget" Margin="1" Padding="0" ToolTip="Add Target At Current Position (F5)" Click="AddTarget_Click">
                                 <Label FontFamily="RNav" Content="&#xE701;"
                                    FontSize="24"
                                    FontWeight="Light"/>

@@ -131,6 +131,19 @@ public partial class Target : ObservableObject
         feature["IsSelected"] = false;
         return feature;
     }
+    //public static TargetFeature CreateTargetFeature(Target target, float radius, DegreeFormat degreeFormat)
+    //{
+    //    var feature = new TargetFeature(target.Id, target.Name, target.ToMPoint());
+    //    feature[nameof(Id)] = target.Id;
+    //    feature[nameof(Name)] = target.Name;
+    //    feature[nameof(X)] = target.X.ToString("F2");
+    //    feature[nameof(Y)] = target.Y.ToString("F2");
+    //    feature[nameof(Lat)] = target.Lat.FormatLatLong(degreeFormat);
+    //    feature[nameof(Lon)] = target.Lon.FormatLatLong(degreeFormat);
+    //    feature.Styles.Add(CreateTargetCalloutStyle(feature.ToStringOfKeyValuePairs(), radius));
+    //    feature["IsSelected"] = false;
+    //    return feature;
+    //}
     public static Target CreateTargetFromTargetFeature(IFeature feature)
     {
         var target = new Target();

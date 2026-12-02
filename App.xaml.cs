@@ -66,7 +66,7 @@ public partial class App : Application
         services.AddSingleton<IThemeSelectorService, ThemeSelectorService>();
         services.AddSingleton<IPageService, PageService>();
         services.AddSingleton<INavigationService, NavigationService>();
-
+        services.AddSingleton<IRawLogger, RawLogger>();
         // Settings
         services.AddSingleton<IConfigService, ConfigService>();
         //services.AddSingleton<MapSettings>();

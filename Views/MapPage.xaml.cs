@@ -51,13 +51,12 @@ public partial class MapPage : Page
     //private CommSettings commSettings = new();
 
     private MPoint measureStart;
-    private WritableLayer measurementLayer;
-    private GenericCollectionLayer<List<IFeature>> MyTargets = new();
+    private WritableLayer MeasurementLayer;
+    private GenericCollectionLayer<List<IFeature>> TargetsLayer = new();
     private int SelectedTargetId = -1;
     private List<TimedPoint> MyTrail = new();
     
-    private DateTime startLineTime;
-    public bool RecordEnabled;
+    //public bool RecordEnabled;
    
     //private static ColorConvertor colorConvertor = new();
     private readonly MapViewModel vm;
@@ -185,7 +184,7 @@ public partial class MapPage : Page
                 SelectedTarget = target;
             }
             ProjectionDefaults.Projection.Project(ProjectCRS, MapControl.Map.CRS, feature);
-            MyTargets?.Features.Add(feature);
+            TargetsLayer?.Features.Add(feature);
         }
     }
     private void InitMapLayers()
@@ -228,12 +227,12 @@ public partial class MapPage : Page
                 Line = { Color = MobileLayers[vm.Mobiles[0].Id].BoatShape.OutlineColor.ToMapsuiColor() }
             }
         };
-        measurementLayer = new WritableLayer()
+        MeasurementLayer = new WritableLayer()
         {
             Name = "Measurement",
             Opacity = 0.7f
         };
-        MyTargets = new GenericCollectionLayer<List<IFeature>>
+        TargetsLayer = new GenericCollectionLayer<List<IFeature>>
         {
             Name = "Targets",
             IsMapInfoLayer = true,
@@ -287,14 +286,14 @@ public partial class MapPage : Page
         if (vm.MapSettings.ShowTargets == true) 
         {
             LoadSavedTargets();
-            MapControl.Map.Layers.Add(MyTargets);
+            MapControl.Map.Layers.Add(TargetsLayer);
         }
         MapControl.Map.Layers.Add(BoatTrailLayer);
         foreach (var layer in MobileLayers.Values)
         {
             MapControl.Map.Layers.Add(layer);
         }
-        MapControl.Map.Layers.Add(measurementLayer);
+        MapControl.Map.Layers.Add(MeasurementLayer);
         //TODO: UI to move charts order and enable layers
     }
     private void AddCharts()
@@ -444,18 +443,6 @@ public partial class MapPage : Page
         {
         }
     }
-    //TODO: add Log for Hypack ?
-    private void LogNMEA(string msg)
-    {
-        if (startLineTime == DateTime.MinValue)
-            startLineTime = DateTime.UtcNow;
-        string logPath = @$"{vm.MapSettings.LogDirectory}\{startLineTime.ToString("yyyyMMdd-HHmmss")}.raw";
-        if (!Directory.Exists(vm.MapSettings.LogDirectory))
-        {
-            Directory.CreateDirectory(vm.MapSettings.LogDirectory);
-        }
-        File.AppendAllText(logPath, $"{DateTime.UtcNow:HH:mm:ss},{msg}{Environment.NewLine}");
-    }
     private void UpdateMobilePosition(Guid mobileId)
     {
         try
@@ -532,12 +519,6 @@ public partial class MapPage : Page
             layer.UpdateMyDirection((heading + mapRotation) % 360, 0);
         }
     }
-    
-    private void UpdateMobileDepth(Guid mobileId)
-    { 
-        //TODO: Add Depth Alarm
-    }
-
     #endregion
 
     #region LayerCreators
@@ -557,6 +538,7 @@ public partial class MapPage : Page
         };
         var layer = new Layer
         {
+            Style = null,
             Opacity = chart.Opacity,
             Enabled = chart.Enabled,
             Name = chart.Name,
@@ -686,7 +668,7 @@ public partial class MapPage : Page
     }
     private void DrawLine(MPoint to)
     {
-        measurementLayer.Clear();
+        MeasurementLayer.Clear();
         var line = new WKTReader().Read($"LINESTRING ({measureStart.X} {measureStart.Y},{to.X} {to.Y})");
         var feature = new GeometryFeature(line);
         ProjectionDefaults.Projection.Project(ProjectCRS, MapControl.Map.CRS, feature);
@@ -701,12 +683,12 @@ public partial class MapPage : Page
             VerticalAlignment = LabelStyle.VerticalAlignmentEnum.Bottom,
             Halo = new Pen { Color = Color.Wheat, Width = 1 },
         });
-        measurementLayer.Add(feature);
-        measurementLayer.Add(label);
+        MeasurementLayer.Add(feature);
+        MeasurementLayer.Add(label);
     }
     private void TurnCalloutOff(CalloutStyle currentCallout = null)
     {
-        foreach (var feature in MyTargets?.Features)
+        foreach (var feature in TargetsLayer?.Features)
         {
             var callout = feature.Styles.Where(s => s is CalloutStyle).Cast<CalloutStyle>().FirstOrDefault();
             if (callout == currentCallout) continue;
@@ -731,7 +713,7 @@ public partial class MapPage : Page
     }
     private void StopMeasurement()
     {
-        measurementLayer.Clear();
+        MeasurementLayer.Clear();
         //MapControl.Map.Navigator.PanLock = false;
         measureStart = null;
         MapControl.Refresh();
@@ -806,6 +788,7 @@ public partial class MapPage : Page
     /// <param name="fromMap"></param>
     private void AddNewTarget(MPoint point,bool fromMap = false)
     {
+        // generate a new target id based on the max id in the list
         int id = vm.MapSettings.TargetList.Count == 0 ? 0 : vm.MapSettings.TargetList.Max(x => x.Id) + 1;
         if (fromMap)
         {
@@ -820,8 +803,8 @@ public partial class MapPage : Page
         vm.SaveMapSettingsCommand.Execute(null);
         var feature = Target.CreateTargetFeature(target, vm.MapSettings.TargetSettings.TargetRadius, vm.MapSettings.DegreeFormat);
         ProjectionDefaults.Projection.Project(ProjectCRS, MapControl.Map.CRS, feature);
-        MyTargets?.Features.Add(feature);
-        MyTargets.DataHasChanged();
+        TargetsLayer?.Features.Add(feature);
+        TargetsLayer.DataHasChanged();
         MapControl.Refresh();
     }
     private void MapControl_Click(object sender, MapInfoEventArgs e)
@@ -836,11 +819,11 @@ public partial class MapPage : Page
             {
                 case true:
                     StartMeasurement(e.MapInfo.WorldPosition);  // world pos is Map CRS
-                    measurementLayer.Enabled = true;
+                    MeasurementLayer.Enabled = true;
                     break;
                 case false:
                     StopMeasurement();
-                    measurementLayer.Enabled = false;
+                    MeasurementLayer.Enabled = false;
                     break;
             }
         }
@@ -864,13 +847,13 @@ public partial class MapPage : Page
     {
         if (vm.TargetMode)
         {
-            if (MyTargets?.Features is null) return;
+            if (TargetsLayer?.Features is null) return;
             var screenPosition = e.GetPosition(MapControl).ToMapsui();
             MapInfo info = MapControl.GetMapInfo(screenPosition);
             // assigns the first target in the location if exists
             var feature = info.MapInfoRecords.FirstOrDefault(l => l.Layer.Name == "Targets")?.Feature;
             //MyTargets.Features.Remove(info.Feature);
-            MyTargets.Features.Remove(feature);
+            TargetsLayer.Features.Remove(feature);
             //RemoveTargetFeature(info.Feature);
             RemoveTargetFeature(feature);
             MapControl.Refresh();
@@ -880,7 +863,7 @@ public partial class MapPage : Page
         }
         else    //Target Selection
         {
-            if (MyTargets?.Features is null) return;
+            if (TargetsLayer?.Features is null) return;
             var screenPosition = e.GetPosition(MapControl).ToMapsui();
             MapInfo info = MapControl.GetMapInfo(screenPosition);
             if (info.Feature is null || info.Feature.Styles.Where(x=>x.GetType() == typeof(BoatStyle)).Any()) return;
@@ -896,7 +879,7 @@ public partial class MapPage : Page
                 SelectedTargetId = (int)info.Feature["Id"];
             }
             // Update the selection state of all target features
-            foreach (var targetFeature in MyTargets.Features)
+            foreach (var targetFeature in TargetsLayer.Features)
             {
                 if ((int)targetFeature["Id"] == SelectedTargetId)
                 {
@@ -937,15 +920,6 @@ public partial class MapPage : Page
         else
         {
             ClearMeasurements();
-        }
-    }
-    // TODO: Add functionality to record the NMEA data to a file for later analysis
-    private void RecordBtn_Click(object sender, RoutedEventArgs e)
-    {
-        RecordEnabled = RecordLine.IsChecked.Value;
-        if (RecordEnabled)
-        {
-            startLineTime = DateTime.UtcNow;
         }
     }
     #endregion
@@ -1000,37 +974,45 @@ public partial class MapPage : Page
         //INFO: Add new keyboard shortcuts here
         Trace.WriteLine(e.Key);
         var vp = MapControl.Map.Navigator.Viewport;
-        if (e.Key == Key.OemPlus || e.Key == Key.Add)
+        switch (e.Key)
         {
-            MapControl.Map.Navigator.ZoomIn();
-        }
-        if (e.Key == Key.OemMinus || e.Key == Key.Subtract)
-        {
-            MapControl.Map.Navigator.ZoomOut();
-        }
-        if (e.Key == Key.Left || e.Key == Key.NumPad4)
-        {
-            MapControl.Map.Navigator.CenterOn(vp.CenterX - vp.Resolution*64, vp.CenterY);
-        }
-        if (e.Key == Key.Right || e.Key == Key.NumPad6)
-        {
-            MapControl.Map.Navigator.CenterOn(vp.CenterX + vp.Resolution * 64, vp.CenterY);
-        }
-        if (e.Key == Key.Up || e.Key == Key.NumPad8)
-        {
+            // Zoom In/Out
+            case Key.OemPlus:
+            case Key.Add:
+                MapControl.Map.Navigator.ZoomIn();
+                break;
+            case Key.OemMinus:
+            case Key.Subtract:
+                MapControl.Map.Navigator.ZoomOut();
+                break;
+            // Pan the map in the direction of the arrow key pressed
+            case Key.Left:
+            case Key.NumPad4:
+                MapControl.Map.Navigator.CenterOn(vp.CenterX - vp.Resolution * 64, vp.CenterY);
+                break;
+            case Key.Right:
+            case Key.NumPad6:
+                MapControl.Map.Navigator.CenterOn(vp.CenterX + vp.Resolution * 64, vp.CenterY);
+                break;
+            case Key.Up:
+            case Key.NumPad8:
             MapControl.Map.Navigator.CenterOn(vp.CenterX, vp.CenterY + vp.Resolution * 64);
-        }
-        if (e.Key == Key.Down || e.Key == Key.NumPad2)
-        {
-            MapControl.Map.Navigator.CenterOn(vp.CenterX, vp.CenterY - vp.Resolution * 64);
-        }
-        else
-        {
+                break;
+            case Key.Down:
+            case Key.NumPad2:
+                MapControl.Map.Navigator.CenterOn(vp.CenterX, vp.CenterY - vp.Resolution * 64);
+                break;
+            // Add new target at the primary boat current location
+            case Key.F5:
+                AddTarget_Click(null, null);
+                break;
+            default:
+                break;
         }
         e.Handled = true;
     }
     //TODO: Move to context menu on map?
-    //TODO: move button placement
+    //TODO: move Add Target button placement?
     // Add target at the primery boat current location
     private void AddTarget_Click(object sender, RoutedEventArgs e)
     {
@@ -1042,14 +1024,14 @@ public partial class MapPage : Page
     {
         if (vm.MeasurementMode)
         {
-            measurementLayer.Clear();
+            MeasurementLayer.Clear();
             measureStart = null;
             ClearMeasurements();
             MapControl.Cursor = Cursors.Cross;
         }
         else
         {
-            measurementLayer.Clear();
+            MeasurementLayer.Clear();
             MapControl.Refresh();
             MapControl.Cursor = Cursors.Arrow;
         }

@@ -2,10 +2,10 @@
   
   <PropertyGroup>
     <!-- INFO: Change Version here-->
-    <Version>1.6.0</Version>
+    <Version>1.6.1</Version>
     <StartupObject>Mapper_v1.Program</StartupObject>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-Windows</TargetFramework>
+    <TargetFramework>net11.0-Windows</TargetFramework>
 	<TargetPlatformVersion>7.0</TargetPlatformVersion>
 	<SelfContained>false</SelfContained>
 	  
@@ -104,17 +104,18 @@
     <PackageReference Include="Mapsui.Extensions" Version="4.1.9" />
     <PackageReference Include="Mapsui.Nts" Version="4.1.9" />
     <PackageReference Include="Mapsui.Wpf" Version="4.1.9" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="9.0.10" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
     <PackageReference Include="netDxf" Version="2023.11.10" />
+    <PackageReference Include="NetTopologySuite" Version="2.6.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-    <PackageReference Include="NuGet.CommandLine" Version="7.6.0">
+    <PackageReference Include="NuGet.CommandLine" Version="8.0.0">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="ProjNet" Version="2.1.0" />
-    <PackageReference Include="System.IO.Ports" Version="10.0.9" />
-    <PackageReference Include="System.Net.Sockets" Version="4.3.0" />
-    <PackageReference Include="Velopack" Version="1.2.0" />
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
+    <PackageReference Include="System.IO.Ports" Version="11.0.0" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
   
   <ItemGroup>

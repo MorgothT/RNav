@@ -18,7 +18,6 @@ public partial class MapSettings : ObservableObject
 {
     [ObservableProperty]
     [property:JsonIgnore]
-
     private List<string> projectionList;
     [ObservableProperty]
     private string currentProjection;
@@ -70,7 +69,7 @@ public partial class MapSettings : ObservableObject
     {
         get
         {
-            return new double[] { 12, 16, 20, 24, 30, 40 };
+            return [12, 16, 20, 24, 30, 40];
         }
     }
     //public MapSettings() => GetMapSettings();
@@ -78,33 +77,6 @@ public partial class MapSettings : ObservableObject
     {
 
     }
-    //public MapSettings GetMapSettings(string path)
-    //{
-    //    //REDO: move loading MapSettings from file to the config service
-    //    //path ??= defaulName;
-    //    try
-    //    {
-    //        if (!File.Exists(path))
-    //        {
-    //            throw new FileNotFoundException("File does not exist", path);
-    //            //    MapSettings settings = new MapSettings().InitializeDefaults();
-    //            //    settings.SaveMapSettings();
-    //            //    return settings;
-    //        }
-    //        var json = File.ReadAllText(path);
-    //        MapSettings current = JsonSerializer.Deserialize<MapSettings>(json, jsonSerializerOptions);
-    //        // Overrides projections from projection.cfg
-    //        current.ProjectionList = ProjectProjections.GetProjections();
-    //        return current;
-    //    }
-    //    catch (Exception ex)
-    //    {
-    //        MessageBox.Show($"Error loading settings from {path} - {ex.Message}");
-    //        MapSettings defaultSettings = InitializeDefaults();
-    //        defaultSettings.SaveMapSettings();
-    //        return defaultSettings;
-    //    }
-    //}
 
     private MapSettings InitializeDefaults()
     {

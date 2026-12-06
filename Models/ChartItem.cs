@@ -42,7 +42,7 @@ public partial class ChartItem : ObservableObject
 
     [ObservableProperty]
     private string projection;
-    
+
     public static List<string> Projections
     {
         get
@@ -52,7 +52,7 @@ public partial class ChartItem : ObservableObject
     }
     //public string Name { get; private set; }
     public string Name => System.IO.Path.GetFileNameWithoutExtension(Path);
-    
+
     [JsonInclude]
     public string Path { get; private set; }
     [JsonInclude]

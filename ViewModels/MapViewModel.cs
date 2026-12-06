@@ -75,7 +75,7 @@ public partial class MapViewModel : ObservableObject, INavigationAware
         Mobiles = MobileSettings.Mobiles;
         //_primeryMobileId = Mobiles.FirstOrDefault(m => m.IsPrimery)?.Id ?? Guid.Empty;
     }
-    
+
     private void InitProjection()
     {
         int epsg = int.Parse(MapSettings.CurrentProjection.Split(':')[1]);
@@ -260,7 +260,7 @@ public partial class MapViewModel : ObservableObject, INavigationAware
                 // Handle system-wide properties
                 if (item.Name == "LOGGING")
                 {
-                    item.Value = LoggingEnabled? "ON" : "OFF";
+                    item.Value = LoggingEnabled ? "ON" : "OFF";
                 }
 
                 // handle Traget properties
@@ -270,7 +270,7 @@ public partial class MapViewModel : ObservableObject, INavigationAware
                     {
                         current = double.NaN; // or "N/A" for string properties
                     }
-                    else if(mobile.IsPrimery)
+                    else if (mobile.IsPrimery)
                     {
                         MPoint vesselPoint = new MPoint(mobile.Data.Position.East, mobile.Data.Position.North);
                         switch (item.Name)
@@ -308,7 +308,7 @@ public partial class MapViewModel : ObservableObject, INavigationAware
 
     private void OnMobilePositionChanged(Guid mobileId, Position position)
     {
-        TimedPoint currentLocation = new TimedPoint(position.East, position.North, Mobiles.Single(m=>m.Id == mobileId).Data.Time.DateTime.ToLocalTime());
+        TimedPoint currentLocation = new TimedPoint(position.East, position.North, Mobiles.Single(m => m.Id == mobileId).Data.Time.DateTime.ToLocalTime());
         // Log the location to a file
         LogLocation(mobileId, currentLocation);
         if (mobileId == _primeryMobileId && LoggingEnabled)
@@ -437,7 +437,7 @@ public partial class MapViewModel : ObservableObject, INavigationAware
     private void LogLine(string data)
     {
         _rawLogger.LogLine(data);
-    
+
         // Log the line to a file
         // TODO: Implement the logic to log the line to a file
         Debug.WriteLine($"Logging {lineName} with data: {data}");
@@ -517,7 +517,7 @@ public partial class MapViewModel : ObservableObject, INavigationAware
 
     private void AddDefaultDataViewItems()
     {
-        DataViewItems.Add(new DataViewItem("LOGGING", typeof(bool),DataViewItem.SystemId, false));
+        DataViewItems.Add(new DataViewItem("LOGGING", typeof(bool), DataViewItem.SystemId, false));
     }
     internal void OnSelectedTargetChanged(Target newTarget)
     {

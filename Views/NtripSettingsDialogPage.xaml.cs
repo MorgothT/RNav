@@ -1,7 +1,5 @@
-using System.Windows;
-using System.Windows.Controls;
 using Mapper_v1.ViewModels;
-using Mapper_v1.Core.Models.Devices;
+using System.Windows.Controls;
 
 namespace Mapper_v1.Views
 {

@@ -12,9 +12,9 @@ public static class ProjectProjections
     {
         var proj = new List<string>();
         ProjectionCfg projections = new ProjectionCfg(".\\Projections.cfg");
-        foreach (var projection in projections.CoordinateSystems) 
+        foreach (var projection in projections.CoordinateSystems)
         {
-            proj.Add($"{projection.Name} - {projection.Authority}:{projection.AuthorityCode}"); 
+            proj.Add($"{projection.Name} - {projection.Authority}:{projection.AuthorityCode}");
         }
         return proj;
     }
@@ -30,10 +30,10 @@ public static class ProjectProjections
                 MessageBox.Show("A projection with the same name already exists.", "Duplicate Projection", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
-            if (projections.CoordinateSystems.Any(p=> p.EqualParams(proj)))
+            if (projections.CoordinateSystems.Any(p => p.EqualParams(proj)))
             {
                 MessageBox.Show("An identical projection already exists.", "Duplicate Projection", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return; 
+                return;
             }
             using StreamWriter sw = File.AppendText(".\\Projections.cfg");
             sw.WriteLine(wkt);
@@ -43,7 +43,7 @@ public static class ProjectProjections
             MessageBox.Show("The provided WKT is not valid.", "Invalid WKT", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
-        
+
     }
 }
 

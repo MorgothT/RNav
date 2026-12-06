@@ -1,8 +1,8 @@
-﻿using Mapper_v1.Core;
-using Mapper_v1.Helpers;
+﻿using Mapper_v1.Helpers;
 using Mapsui;
 using Mapsui.Extensions;
 using Mapsui.Layers;
+using Mapsui.Manipulations;
 using Mapsui.Nts;
 using Mapsui.Nts.Extensions;
 using Mapsui.Projections;
@@ -14,12 +14,12 @@ using SkiaSharp;
 
 namespace Mapper_v1.Layers;
 
-public class PointStyle : IStyle
+public class PointStyle : BaseStyle, IStyle
 {
-    public double MinVisible { get; set; }
-    public double MaxVisible { get; set ; } = double.MaxValue;
-    public bool Enabled { get; set; } = true;
-    public float Opacity { get; set; } = 1.0f;
+    //public double MinVisible { get; set; }
+    //public double MaxVisible { get; set ; } = double.MaxValue;
+    //public bool Enabled { get; set; } = true;
+    //public float Opacity { get; set; } = 1.0f;
     public Color Color { get; set; } = Color.Red;
     public PointShape Shape { get; set; } = PointShape.Dot;
     public double Size { get; set; } = 5;
@@ -28,21 +28,21 @@ public class PointStyle : IStyle
 
 public class PointRenderer : ISkiaStyleRenderer
 {
-    public bool Draw(SKCanvas canvas, Viewport viewport, ILayer layer, IFeature feature, IStyle style, IRenderCache renderCache, long iteration)
+    public bool Draw(SKCanvas canvas, Viewport viewport, ILayer layer, IFeature feature, IStyle style, RenderService renderCache, long iteration)
     {
         if (feature is not GeometryFeature point) return false;
         if (style is not PointStyle pointStyle) return false;
         MPoint worldPoint = point.Geometry.Coordinate.ToMPoint();
-        SKPoint p = viewport.WorldToScreen(worldPoint).ToSKPoint();
+        ScreenPosition screenPosition = viewport.WorldToScreen(worldPoint);
         SKColor color = pointStyle.Color.ToSKColor();
-        SKPaint paint = new SKPaint()
+        SKPaint paint = new()
         {
             Color = color,
             IsStroke = true
         };
 
-        canvas.Translate(p.X, p.Y);
-        p = new SKPoint(0, 0);
+        canvas.Translate((float)screenPosition.X, (float)screenPosition.Y);
+        SKPoint p = new(0, 0);
 
         if (pointStyle.IsAbsoluteUnits)
         {
@@ -131,7 +131,7 @@ public class PointRenderer : ISkiaStyleRenderer
             default:
                 return false;
         }
-      }
+    }
     private SKPoint[] GetLinePoints(double size, SKPoint p)
     {
         float s = (float)(size);
@@ -157,8 +157,8 @@ public class PointRenderer : ISkiaStyleRenderer
     private SKPoint[] GetCrossPoints(double size, SKPoint p)
     {
         float s = (float)(size * 1.25);
-        var points = new SKPoint[] 
-        { 
+        var points = new SKPoint[]
+        {
         new SKPoint(p.X-s, p.Y-s),
         new SKPoint(p.X+s, p.Y+s),
         new SKPoint(p.X+s, p.Y-s),

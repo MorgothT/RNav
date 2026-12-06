@@ -1,5 +1,4 @@
-﻿using Mapper_v1.Core.Models;
-using Mapper_v1.Core.Services;
+﻿using Mapper_v1.Core.Services;
 using System.Collections.ObjectModel;
 using System.IO;
 
@@ -25,7 +24,7 @@ namespace Mapper_v1.Models
             return settings;
         }
 
-        public static void SaveDataViewSettings(ObservableCollection<DataViewItem> settings, string filePath = null )
+        public static void SaveDataViewSettings(ObservableCollection<DataViewItem> settings, string filePath = null)
         {
             // Save settings to a file
             string folderPath = FileService.GetApplicationFolder();

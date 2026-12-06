@@ -3,8 +3,6 @@ using Mapsui.Layers;
 using Mapsui.Providers;
 using Mapsui.Styles;
 using SkiaSharp;
-using SkiaSharp.Views.Desktop;
-using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -12,70 +10,191 @@ using Color = Mapsui.Styles.Color;
 
 namespace Mapper_v1.Providers
 {
-#pragma warning disable CS8632 // The annotation for nullable reference types should only be used in code within a '#nullable' annotations context.
-    public class EcwProvider : IProvider, IDisposable
+    public class EcwProvider : IProvider
     {
-        private double MAXRESULOTION = 0.2;
+        private double _maxResolution = 0.2;
+        private const string WorldExtension = "eww";
+        private readonly IFeature _feature;
+        private readonly MRect _extent;
+        private MRaster _mRaster;
+        public string CRS { get; set; } = "";
         private struct WorldProperties
         {
             public double PixelSizeX;
-
             public double RotationAroundYAxis;
-
             public double RotationAroundXAxis;
-
             public double PixelSizeY;
-
             public double XCenterOfUpperLeftPixel;
-
             public double YCenterOfUpperLeftPixel;
         }
-        //private struct EcwProperties
-        //{
-        //    public double Width;
-
-        //    public double Height;
-
-        //    public double HResolution;
-
-        //    public double VResolution;
-        //}
-        private NCSFileInfo FileInfo;
-
-        private const string WorldExtension = "eww";
-
-        private readonly IFeature _feature;
-
-        private readonly MRect _extent;
-
-        private MRaster _mRaster;
-        public string CRS { get; set; } = "";
-
-        public EcwProvider(string ecwpath, List<Color>? colorTrans) : this(ecwpath, colorTrans, null) { }
-        public EcwProvider(string ecwpath, List<Color>? colorTrans, double? resulotion)
+        public EcwProvider(string ecwpath, List<Color>? colorTrans, double? resulotion = null)
         {
-            if (resulotion is not null) MAXRESULOTION = (double)resulotion;
+            if (resulotion is not null) _maxResolution = resulotion.Value;
             if (!File.Exists(ecwpath))
             {
                 throw new ArgumentException($"ECW file expected at {ecwpath}");
             }
-            string ewwpath = $"{GetPathWithoutExtension(ecwpath)}.{WorldExtension}";
+            string ewwpath = Path.ChangeExtension(ecwpath, WorldExtension);
             if (!File.Exists(ewwpath))
             {
                 throw new ArgumentException($"World file expected at {ewwpath}");
             }
-            FileInfo = ReadFileInfo(ecwpath);
+            NCSFileInfo fileInfo = ReadFileInfo(ecwpath);
             WorldProperties worldProperties = LoadWorld(ewwpath);
-            int scale = FileInfo.fCellIncrementX < MAXRESULOTION ? (int)(MAXRESULOTION / FileInfo.fCellIncrementX) : 1;
-            using (MemoryStream memoryStream = ReadFile(ecwpath, FileInfo, colorTrans, scale))
+            int scale = fileInfo.fCellIncrementX
+                        < _maxResolution ? (int)(_maxResolution / fileInfo.fCellIncrementX) : 1;
+            byte[] pngBytes = ReadFileToPngBytes(ecwpath, fileInfo, colorTrans, scale);
+            _extent = CalculateExtent(fileInfo, worldProperties);
+            _mRaster = new MRaster(pngBytes, _extent);
+            _feature = new RasterFeature(_mRaster);
+            _feature.Styles.Add(new RasterStyle());
+
+            //using (MemoryStream memoryStream = ReadFile(ecwpath, fileInfo, colorTrans, scale))
+            //{
+            //    _extent = CalculateExtent(fileInfo, worldProperties);
+            //    _mRaster = new MRaster(memoryStream.ToArray(), _extent);
+            //    _feature = new RasterFeature(_mRaster);
+            //    _feature.Styles.Add(new RasterStyle());
+            //}
+        }
+        public MRect? GetExtent() => _extent;
+        public Task<IEnumerable<IFeature>> GetFeaturesAsync(FetchInfo fetchInfo)
+        {
+            if (fetchInfo.Extent == null || fetchInfo.Extent.Intersects(_extent) == false)
+                return Task.FromResult(Enumerable.Empty<IFeature>());
+
+            return Task.FromResult<IEnumerable<IFeature>>([_feature]);
+        }
+        private static byte[] ReadFileToPngBytes(string ecwPath, NCSFileInfo info, List<Color>? colorTrans, int scale)
+        {
+            NCSInit();
+            IntPtr fileView = IntPtr.Zero;
+            try
             {
-                _extent = CalculateExtent(FileInfo, worldProperties);
-                _mRaster = new MRaster(memoryStream.ToArray(), _extent);
-                _feature = new RasterFeature(_mRaster);
-                _feature.Styles.Add(new RasterStyle());
+                if (NCSOpenFileView(ecwPath, out fileView, IntPtr.Zero) != NCSError.NCS_SUCCESS)
+                    throw new InvalidOperationException($"Failed to open ECW file: {ecwPath}");
+
+                uint width = info.nSizeX;
+                uint height = info.nSizeY;
+                uint outWidth = Math.Max(1, width / (uint)scale);
+                uint outHeight = Math.Max(1, height / (uint)scale);
+
+                uint bandCount = Math.Min((uint)info.nBands, 3u);
+                uint[] bandList = bandCount == 1 ? new uint[] { 0 } : new uint[] { 0, 1, 2 };
+
+                if (NCSSetFileView(fileView, bandCount, bandList, 0, 0, width - 1, height - 1, outWidth, outHeight) != NCSError.NCS_SUCCESS)
+                    throw new InvalidOperationException("NCSSetFileView failed.");
+
+                // Allocate SKBitmap directly (replaces System.Drawing.Bitmap + ToSKBitmap())
+                using var skBitmap = new SKBitmap((int)outWidth, (int)outHeight, SKColorType.Bgra8888, SKAlphaType.Unpremul);
+                IntPtr pixelPtr = skBitmap.GetPixels();
+                int rowBytes = skBitmap.RowBytes;
+
+                for (uint y = 0; y < outHeight; y++)
+                {
+                    IntPtr rowPtr = IntPtr.Add(pixelPtr, (int)(y * rowBytes));
+                    NCSReadViewLineBGRA(fileView, rowPtr);
+                }
+
+                // Apply optional transparent colors directly on SKBitmap pixels
+                if (colorTrans is { Count: > 0 })
+                {
+                    ApplyColorTransparency(skBitmap, colorTrans);
+                }
+
+                using var image = SKImage.FromBitmap(skBitmap);
+                using var encoded = image.Encode(SKEncodedImageFormat.Png, 100);
+                return encoded.ToArray();
+            }
+            finally
+            {
+                if (fileView != IntPtr.Zero)
+                    NCSCloseFileViewEx(fileView, true);
             }
         }
+        private static unsafe void ApplyColorTransparency(SKBitmap bitmap, List<Color> transparentColors)
+        {
+            uint* ptr = (uint*)bitmap.GetPixels().ToPointer();
+            int count = bitmap.Width * bitmap.Height;
 
+            for (int i = 0; i < count; i++)
+            {
+                uint bgra = ptr[i];
+                byte b = (byte)(bgra & 0xFF);
+                byte g = (byte)((bgra >> 8) & 0xFF);
+                byte r = (byte)((bgra >> 16) & 0xFF);
+
+                foreach (var c in transparentColors)
+                {
+                    if (c.R == r && c.G == g && c.B == b)
+                    {
+                        ptr[i] = bgra & 0x00FFFFFF; // Set alpha to 0
+                        break;
+                    }
+                }
+            }
+        }
+        private static NCSFileInfo ReadFileInfo(string ecwPath)
+        {
+            NCSInit();
+            IntPtr fileView = IntPtr.Zero;
+            try
+            {
+                if (NCSOpenFileView(ecwPath, out fileView, IntPtr.Zero) != NCSError.NCS_SUCCESS)
+                    throw new InvalidOperationException($"Cannot open ECW: {ecwPath}");
+
+                NCSGetViewFileInfo(fileView, out IntPtr infoPtr);
+                return Marshal.PtrToStructure<NCSFileInfo>(infoPtr);
+            }
+            finally
+            {
+                if (fileView != IntPtr.Zero)
+                    NCSCloseFileViewEx(fileView, false);
+            }
+        }
+        private static WorldProperties LoadWorld(string ewwPath)
+        {
+            var lines = File.ReadAllLines(ewwPath)
+                .Where(l => !string.IsNullOrWhiteSpace(l))
+                .Select(l => double.Parse(l.Trim().Replace(',', '.'), CultureInfo.InvariantCulture))
+                .ToArray();
+            return new WorldProperties
+            {
+                PixelSizeX = lines[0],
+                RotationAroundYAxis = lines[1],
+                RotationAroundXAxis = lines[2],
+                PixelSizeY = lines[3],
+                XCenterOfUpperLeftPixel = lines[4],
+                YCenterOfUpperLeftPixel = lines[5]
+            };
+            //using TextReader textReader = File.OpenText(ewwPath);
+            //WorldProperties result = default(WorldProperties);
+            //result.PixelSizeX = Convert.ToDouble(textReader.ReadLine()?.Replace(',', '.'), CultureInfo.InvariantCulture);
+            //result.RotationAroundYAxis = Convert.ToDouble(textReader.ReadLine()?.Replace(',', '.'), CultureInfo.InvariantCulture);
+            //result.RotationAroundXAxis = Convert.ToDouble(textReader.ReadLine()?.Replace(',', '.'), CultureInfo.InvariantCulture);
+            //result.PixelSizeY = Convert.ToDouble(textReader.ReadLine()?.Replace(',', '.'), CultureInfo.InvariantCulture);
+            //result.XCenterOfUpperLeftPixel = Convert.ToDouble(textReader.ReadLine()?.Replace(',', '.'), CultureInfo.InvariantCulture);
+            //result.YCenterOfUpperLeftPixel = Convert.ToDouble(textReader.ReadLine()?.Replace(',', '.'), CultureInfo.InvariantCulture);
+            //return result;
+        }
+        private static MRect CalculateExtent(NCSFileInfo info, WorldProperties wp)
+        {
+            double minX = wp.XCenterOfUpperLeftPixel - (wp.PixelSizeX / 2.0);
+            double maxY = wp.YCenterOfUpperLeftPixel - (wp.PixelSizeY / 2.0); // PixelSizeY is negative
+            double maxX = minX + (info.nSizeX * wp.PixelSizeX);
+            double minY = maxY + (info.nSizeY * wp.PixelSizeY);
+
+            return new MRect(
+                Math.Min(minX, maxX),
+                Math.Min(minY, maxY),
+                Math.Max(minX, maxX),
+                Math.Max(minY, maxY));
+            //double num = worldProperties.XCenterOfUpperLeftPixel - worldProperties.PixelSizeX * 0.5;
+            //double maxX = num + worldProperties.PixelSizeX * info.nSizeX + worldProperties.PixelSizeX * 0.5;
+            //double num2 = worldProperties.YCenterOfUpperLeftPixel + worldProperties.PixelSizeY * 0.5;
+            //double minY = num2 + worldProperties.PixelSizeY * info.nSizeY - worldProperties.PixelSizeY * 0.5;
+            //return new MRect(num, minY, maxX, num2);
+        }
         #region DllLib
         internal const string DllPath = "NCSEcw.dll";
         [DllImport(DllPath)]
@@ -214,153 +333,107 @@ namespace Mapper_v1.Providers
             NCS_UNSUPPORTED_FILE_TYPE_OR_VERSION, NCS_NO_VALUE, NCS_MAX_ERROR_NUMBER
         }
         #endregion
-        private static NCSFileInfo ReadFileInfo(string path)
-        {
-            IntPtr pNCSFileView = IntPtr.Zero;
-            NCSError error = NCSOpenFileView(path, out pNCSFileView, IntPtr.Zero);
 
-            IntPtr pFileInfo = IntPtr.Zero;
-            NCSError infoerror = NCSGetViewFileInfo(pNCSFileView, out pFileInfo);
-            return Marshal.PtrToStructure<NCSFileInfo>(pFileInfo);
-        }
-        private static MemoryStream ReadFile(string path, NCSFileInfo fileInfo, List<Color> noDataColors, int scale)
-        {
-            SKBitmap sKBitmap = new();
-            try
-            {
-                NCSInit();
+        //private static MemoryStream ReadFile(string path, NCSFileInfo fileInfo, List<Color> noDataColors, int scale)
+        //{
+        //    SKBitmap sKBitmap = new();
+        //    try
+        //    {
+        //        NCSInit();
 
-                int major, minor = 0;
-                NCSGetLibVersion(out major, out minor);
-                //Trace.WriteLine($"ECWJP2 SDK v{major}.{minor}");
-                IntPtr pNCSFileView = IntPtr.Zero;
-                NCSError error = NCSOpenFileView(path, out pNCSFileView, IntPtr.Zero);
+        //        int major, minor = 0;
+        //        NCSGetLibVersion(out major, out minor);
+        //        //Trace.WriteLine($"ECWJP2 SDK v{major}.{minor}");
+        //        IntPtr pNCSFileView = IntPtr.Zero;
+        //        NCSError error = NCSOpenFileView(path, out pNCSFileView, IntPtr.Zero);
 
-                uint[] bandList;
-                if (fileInfo.nBands == 3) bandList = [0, 1, 2];
-                else if (fileInfo.nBands == 4) bandList = [0, 1, 2, 3];
-                else throw new DataMisalignedException("Number of bands must be 3 or 4 (RGB + Alpha)");
+        //        uint[] bandList;
+        //        if (fileInfo.nBands == 3) bandList = [0, 1, 2];
+        //        else if (fileInfo.nBands == 4) bandList = [0, 1, 2, 3];
+        //        else throw new DataMisalignedException("Number of bands must be 3 or 4 (RGB + Alpha)");
 
-                int tileWidth = (int)(fileInfo.nSizeX / scale);
-                int tileHeight = (int)(fileInfo.nSizeY / scale);
+        //        int tileWidth = (int)(fileInfo.nSizeX / scale);
+        //        int tileHeight = (int)(fileInfo.nSizeY / scale);
 
-                NCSError result = NCSSetFileView(pNCSFileView,
-                    fileInfo.nBands,
-                    bandList,
-                    (uint)0,
-                    (uint)0,
-                    (uint)fileInfo.nSizeX - 1,
-                    (uint)fileInfo.nSizeY - 1,
-                    (uint)tileWidth,
-                    (uint)tileHeight);
+        //        NCSError result = NCSSetFileView(pNCSFileView,
+        //            fileInfo.nBands,
+        //            bandList,
+        //            (uint)0,
+        //            (uint)0,
+        //            (uint)fileInfo.nSizeX - 1,
+        //            (uint)fileInfo.nSizeY - 1,
+        //            (uint)tileWidth,
+        //            (uint)tileHeight);
 
-                var bitmap = new Bitmap(tileWidth, tileHeight);
+        //        var bitmap = new Bitmap(tileWidth, tileHeight);
 
-                var bmdata = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height), System.Drawing.Imaging.ImageLockMode.ReadWrite, bitmap.PixelFormat);
-                try
-                {
-                    //Trace.WriteLine($"Stride: {bmdata.Stride}");
-                    nint ptrdest = bmdata.Scan0; // bmdata.ImageData;
-                    for (int i = 0; i < tileHeight; i++)
-                    {
-                        result = NCSReadViewLineBGRA(pNCSFileView, ptrdest);
-                        ptrdest += bmdata.Stride;
-                    }
-                }
-                finally
-                {
-                    bitmap.UnlockBits(bmdata);
-                }
-                sKBitmap = bitmap.ToSKBitmap();
-                if (noDataColors != null)
-                {
-                    SKBitmap sKBitmap2 = ApplyColorFilter(sKBitmap, noDataColors);
-                    sKBitmap.Dispose();
-                    sKBitmap = sKBitmap2;
-                }
-                MemoryStream memoryStream = new();
-                sKBitmap.Encode(memoryStream, SKEncodedImageFormat.Png, 100);
-                return memoryStream;
-            }
-            finally
-            {
-                sKBitmap.Dispose();
-                NCSShutdown();
-            }
-        }
-        private static MRect CalculateExtent(NCSFileInfo info, WorldProperties worldProperties)
-        {
-            double num = worldProperties.XCenterOfUpperLeftPixel - worldProperties.PixelSizeX * 0.5;
-            double maxX = num + worldProperties.PixelSizeX * info.nSizeX + worldProperties.PixelSizeX * 0.5;
-            double num2 = worldProperties.YCenterOfUpperLeftPixel + worldProperties.PixelSizeY * 0.5;
-            double minY = num2 + worldProperties.PixelSizeY * info.nSizeY - worldProperties.PixelSizeY * 0.5;
-            return new MRect(num, minY, maxX, num2);
-        }
-        private static WorldProperties LoadWorld(string location)
-        {
-            using TextReader textReader = File.OpenText(location);
-            WorldProperties result = default(WorldProperties);
-            result.PixelSizeX = Convert.ToDouble(textReader.ReadLine()?.Replace(',', '.'), CultureInfo.InvariantCulture);
-            result.RotationAroundYAxis = Convert.ToDouble(textReader.ReadLine()?.Replace(',', '.'), CultureInfo.InvariantCulture);
-            result.RotationAroundXAxis = Convert.ToDouble(textReader.ReadLine()?.Replace(',', '.'), CultureInfo.InvariantCulture);
-            result.PixelSizeY = Convert.ToDouble(textReader.ReadLine()?.Replace(',', '.'), CultureInfo.InvariantCulture);
-            result.XCenterOfUpperLeftPixel = Convert.ToDouble(textReader.ReadLine()?.Replace(',', '.'), CultureInfo.InvariantCulture);
-            result.YCenterOfUpperLeftPixel = Convert.ToDouble(textReader.ReadLine()?.Replace(',', '.'), CultureInfo.InvariantCulture);
-            return result;
-        }
-        public MRect? GetExtent()
-        {
-            return _extent;
-        }
-        public Task<IEnumerable<IFeature>> GetFeaturesAsync(FetchInfo fetchInfo)
-        {
-            if (_extent.Intersects(fetchInfo.Extent))
-            {
-                return Task.FromResult((IEnumerable<IFeature>)new IFeature[1] { _feature });
-            }
+        //        var bmdata = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height), System.Drawing.Imaging.ImageLockMode.ReadWrite, bitmap.PixelFormat);
+        //        try
+        //        {
+        //            //Trace.WriteLine($"Stride: {bmdata.Stride}");
+        //            nint ptrdest = bmdata.Scan0; // bmdata.ImageData;
+        //            for (int i = 0; i < tileHeight; i++)
+        //            {
+        //                result = NCSReadViewLineBGRA(pNCSFileView, ptrdest);
+        //                ptrdest += bmdata.Stride;
+        //            }
+        //        }
+        //        finally
+        //        {
+        //            bitmap.UnlockBits(bmdata);
+        //        }
+        //        sKBitmap = bitmap.ToSKBitmap();
+        //        if (noDataColors != null)
+        //        {
+        //            SKBitmap sKBitmap2 = ApplyColorFilter(sKBitmap, noDataColors);
+        //            sKBitmap.Dispose();
+        //            sKBitmap = sKBitmap2;
+        //        }
+        //        MemoryStream memoryStream = new();
+        //        sKBitmap.Encode(memoryStream, SKEncodedImageFormat.Png, 100);
+        //        return memoryStream;
+        //    }
+        //    finally
+        //    {
+        //        sKBitmap.Dispose();
+        //        NCSShutdown();
+        //    }
+        //}
+        //private static SKBitmap ApplyColorFilter(SKBitmap bitmapImage, ICollection<Color> colors)
+        //{
+        //    return ApplyAlphaOnNonIndexedBitmap(bitmapImage, colors);
+        //}
+        //private static SKBitmap ApplyAlphaOnNonIndexedBitmap(SKBitmap bitmapImage, IEnumerable<Color> colors)
+        //{
+        //    SKColor[] pixels = bitmapImage.Pixels;
+        //    List<SKColor> list = new List<SKColor>();
+        //    foreach (Color color in colors)
+        //    {
+        //        list.Add(new SKColor((byte)color.R, (byte)color.B, (byte)color.B, (byte)color.A));
+        //    }
 
-            return Task.FromResult(Enumerable.Empty<IFeature>());
-        }
-        private static SKBitmap ApplyColorFilter(SKBitmap bitmapImage, ICollection<Color> colors)
-        {
-            return ApplyAlphaOnNonIndexedBitmap(bitmapImage, colors);
-        }
-        private static SKBitmap ApplyAlphaOnNonIndexedBitmap(SKBitmap bitmapImage, IEnumerable<Color> colors)
-        {
-            SKColor[] pixels = bitmapImage.Pixels;
-            List<SKColor> list = new List<SKColor>();
-            foreach (Color color in colors)
-            {
-                list.Add(new SKColor((byte)color.R, (byte)color.B, (byte)color.B, (byte)color.A));
-            }
+        //    int counter;
+        //    for (counter = 0; counter < pixels.Length; counter++)
+        //    {
+        //        if (pixels[counter].Alpha != 0 && list.Any((SKColor f) => f == pixels[counter]))
+        //        {
+        //            SKColor sKColor = pixels[counter];
+        //            pixels[counter] = new SKColor(sKColor.Red, sKColor.Green, sKColor.Blue, 0);
+        //        }
+        //    }
 
-            int counter;
-            for (counter = 0; counter < pixels.Length; counter++)
-            {
-                if (pixels[counter].Alpha != 0 && list.Any((SKColor f) => f == pixels[counter]))
-                {
-                    SKColor sKColor = pixels[counter];
-                    pixels[counter] = new SKColor(sKColor.Red, sKColor.Green, sKColor.Blue, 0);
-                }
-            }
-
-            return new SKBitmap(bitmapImage.Info)
-            {
-                Pixels = pixels
-            };
-        }
+        //    return new SKBitmap(bitmapImage.Info)
+        //    {
+        //        Pixels = pixels
+        //    };
+        //}
         public bool? IsCrsSupported(string? crs)
         {
             return string.Equals(crs?.Trim(), CRS?.Trim(), StringComparison.CurrentCultureIgnoreCase);
         }
-        public void Dispose()
-        {
-            _feature?.Dispose();
-        }
-        private static string GetPathWithoutExtension(string path)
-        {
-            return Path.GetDirectoryName(path) + Path.DirectorySeparatorChar + Path.GetFileNameWithoutExtension(path);
-        }
+        //private static string GetPathWithoutExtension(string path)
+        //{
+        //    return Path.GetDirectoryName(path) + Path.DirectorySeparatorChar + Path.GetFileNameWithoutExtension(path);
+        //}
     }
-#pragma warning restore CS8632 // The annotation for nullable reference types should only be used in code within a '#nullable' annotations context.
 }

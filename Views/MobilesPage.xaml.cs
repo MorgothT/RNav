@@ -1,9 +1,9 @@
-﻿using System.Collections.ObjectModel;
+﻿using Mapper_v1.Core.Models;
+using Mapper_v1.ViewModels;
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using Mapper_v1.Core.Models;
-using Mapper_v1.ViewModels;
 
 namespace Mapper_v1.Views;
 
@@ -30,7 +30,7 @@ public partial class MobilesPage : Page
 
     private void MobileList_PreviewMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
-        if( e.LeftButton == System.Windows.Input.MouseButtonState.Pressed)
+        if (e.LeftButton == System.Windows.Input.MouseButtonState.Pressed)
         {
             Point position = e.GetPosition(null);
             if (Math.Abs(position.X - dragStartPoint.X) > SystemParameters.MinimumHorizontalDragDistance ||

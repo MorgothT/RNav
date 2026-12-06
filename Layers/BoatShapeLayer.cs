@@ -3,18 +3,20 @@ using Mapsui;
 using Mapsui.Animations;
 using Mapsui.Extensions;
 using Mapsui.Layers;
+using Mapsui.Nts;
 using Mapsui.Styles;
 using Mapsui.Utilities;
+using NetTopologySuite.Geometries;
 #nullable enable
 
 namespace Mapper_v1.Layers;
 
-public class BoatShapeLayer : BaseLayer, IModifyFeatureLayer, IDisposable
+public class BoatShapeLayer : BaseLayer
 {
     private readonly Map _map;
-    private PointFeature _feature;
+    private GeometryFeature _feature;
     private BoatStyle _locStyle;  // style for the location indicator
-    private CalloutStyle _coStyle;  // style for the callout
+    private BoatLabelStyle _coStyle;  // style for the callout
 
     private MPoint? _animationMyLocationStart;
     private MPoint? _animationMyLocationEnd;
@@ -33,7 +35,7 @@ public class BoatShapeLayer : BaseLayer, IModifyFeatureLayer, IDisposable
             mobileId = value;
         }
     }
-    
+
     private BoatShape _boatShape;
     /// <summary>
     /// The Vessel's Shape to be displayed on the map
@@ -48,6 +50,14 @@ public class BoatShapeLayer : BaseLayer, IModifyFeatureLayer, IDisposable
                 _boatShape = value;
             }
         }
+    }
+    public double MaxShapeDist { get; private set; } = 0.0;
+    private void CalcMaxBoatDist()
+    {
+        var ext = _boatShape.Extent;
+        var maxDx = Math.Max(Math.Abs(ext.MaxX), Math.Abs(ext.MinX));
+        var maxDy = Math.Max(Math.Abs(ext.MaxY), Math.Abs(ext.MinY));
+        MaxShapeDist = Math.Sqrt(maxDx * maxDx + maxDy * maxDy);
     }
 
     private bool _isCentered = true;
@@ -67,7 +77,6 @@ public class BoatShapeLayer : BaseLayer, IModifyFeatureLayer, IDisposable
     }
 
     private MPoint _myLocation = new(0, 0);
-
     /// <summary>
     /// Position of location, that is displayed
     /// </summary>
@@ -78,16 +87,6 @@ public class BoatShapeLayer : BaseLayer, IModifyFeatureLayer, IDisposable
     /// </summary>
     /// <value>Direction at location</value>
     public double Direction { get; private set; } = 0.0;
-    /// <summary>
-    /// Viewing direction of device (in degrees wrt. north direction)
-    /// </summary>
-    /// <value>Direction at location</value>
-
-    /// <summary>
-    /// Scale of symbol
-    /// </summary>
-    /// <value>Scale of symbol</value>
-    public double Scale { get; set; } = 1.0;
 
     /// <summary>
     /// The text that is displayed in the MyLocation callout
@@ -95,14 +94,13 @@ public class BoatShapeLayer : BaseLayer, IModifyFeatureLayer, IDisposable
     /// </summary>
     public string CalloutText
     {
-        get => _coStyle.Title ?? "";
+        get => _coStyle.GetLabelText(_feature) ?? "N/A";
         set
         {
-            _coStyle.Title = value;
-            _map.Refresh();
+            _coStyle?.Text = value;
+            DataHasChanged();
         }
     }
-
     /// <summary>
     /// Show or hide a callout with further infos next to the MyLocation symbol.
     /// </summary>
@@ -115,7 +113,6 @@ public class BoatShapeLayer : BaseLayer, IModifyFeatureLayer, IDisposable
             _map.Refresh();
         }
     }
-
     /// <summary>
     /// This event is triggered whenever the MyLocation symbol or label is clicked.
     /// </summary>
@@ -143,12 +140,16 @@ public class BoatShapeLayer : BaseLayer, IModifyFeatureLayer, IDisposable
         _map.Info += HandleClicked;
         _boatShape = boatShape;
         _boatShape.Refresh();
+        CalcMaxBoatDist();
         MobileId = mobile;
-
         Enabled = true;
-        IsMapInfoLayer = true;
+        //IsMapInfoLayer = true;
 
-        _feature = new PointFeature(_myLocation)
+        //_feature = new PointFeature(_myLocation)
+        //{
+        //    ["Label"] = "MyLocation",
+        //};
+        _feature = new GeometryFeature(new Point(0, 0))
         {
             ["Label"] = "MyLocation",
         };
@@ -160,27 +161,59 @@ public class BoatShapeLayer : BaseLayer, IModifyFeatureLayer, IDisposable
             Fill = new Brush() { Color = Color.Orange },
             Outline = new Pen() { Color = Color.Black }
         };
+        //_coStyle = new CalloutStyle
+        //{
+        //    Enabled = false,
+        //    Type = CalloutType.Single,
+        //    Title = "",
+        //    TitleFontColor = Mapsui.Styles.Color.Black,
+        //    ArrowAlignment = ArrowAlignment.Top,
+        //    ArrowPosition = 0,
+        //    SymbolOffset = new Offset(0, -SymbolStyle.DefaultHeight * 0.4f),
+        //    MaxWidth = 300,
+        //    RotateWithMap = false,
+        //    SymbolOffsetRotatesWithMap = false,
+        //    Color = Color.Transparent,
+        //    ArrowHeight = 0,
+        //    StrokeWidth = 0,
+        //    ShadowWidth = 0,
+        //    ArrowWidth = 1,
+        //    ArrowHeight = 10,
+        //    BackgroundColor = Mapsui.Styles.Color.Transparent,
+        //    TitleTextAlignment = Mapsui.Widgets.Alignment.Auto,
+        //};
+        //_coStyle = new CalloutStyle
+        //{
 
-        _coStyle = new CalloutStyle
+        //    Enabled = false,
+        //    Type = CalloutType.Single,
+        //    Title = "callout",
+        //    TitleFontColor = Color.Black,
+        //    TitleTextAlignment = Mapsui.Widgets.Alignment.Auto,
+        //    MaxWidth = 300,
+        //    RotateWithMap = false,
+        //    SymbolOffsetRotatesWithMap = false,
+        //    Offset = new Offset(25, -25),
+        //    BalloonDefinition = new CalloutBalloonDefinition
+        //    {
+        //        TailAlignment = TailAlignment.Top,
+        //        TailPosition = 25,
+        //        TailHeight = 25,
+        //        TailWidth = 0,
+        //        Color = Color.Transparent,
+        //        BackgroundColor = Color.FromArgb(160, 255, 255, 255),
+        //        StrokeWidth = 0,
+        //        ShadowWidth = 0,
+        //    }
+        //};
+        _coStyle = new BoatLabelStyle(boatShape)
         {
             Enabled = false,
-            Type = CalloutType.Single,
-            Title = "",
-            TitleFontColor = Mapsui.Styles.Color.Black,
-            ArrowAlignment = ArrowAlignment.Top,
-            ArrowPosition = 0,
-            SymbolOffset = new Offset(0, -SymbolStyle.DefaultHeight * 0.4f),
-            MaxWidth = 300,
-            RotateWithMap = false,
-            SymbolOffsetRotatesWithMap = false,
-            Color = Color.Transparent,
-            //ArrowHeight = 0,
-            StrokeWidth = 0,
-            ShadowWidth = 0,
-            ArrowWidth = 1,
-            ArrowHeight = 10,
-            BackgroundColor = Mapsui.Styles.Color.Transparent,
-            TitleTextAlignment = Mapsui.Widgets.Alignment.Auto,
+            LineLength = 50f,
+            LineAngle = 135f,
+            Text = "callout",
+            //ForeColor = boatShape.FillColor.ToMapsuiColor(),
+            //LineColor = boatShape.OutlineColor.ToMapsuiColor(),
         };
 
         _feature.Styles.Clear();
@@ -189,7 +222,7 @@ public class BoatShapeLayer : BaseLayer, IModifyFeatureLayer, IDisposable
 
         _features = new List<IFeature> { _feature };
         Style = null;
-        
+
     }
 
     /// <summary>
@@ -218,7 +251,7 @@ public class BoatShapeLayer : BaseLayer, IModifyFeatureLayer, IDisposable
 
                 if (_map.Navigator.Viewport.ToExtent() is not null)
                 {
-                    var fetchInfo = new FetchInfo(_map.Navigator.Viewport.ToSection(), _map?.CRS, ChangeType.Discrete);
+                    //var fetchInfo = new FetchInfo(_map.Navigator.Viewport.ToSection(), _map?.CRS, ChangeType.Discrete);
                     _animationMyLocation = new AnimationEntry<Map>(
                         MyLocation,
                         newLocation,
@@ -231,7 +264,8 @@ public class BoatShapeLayer : BaseLayer, IModifyFeatureLayer, IDisposable
                         },
                         final: (map, entry) =>
                         {
-                            map.RefreshData(fetchInfo);
+                            //map.RefreshData(fetchInfo);
+                            map.RefreshData();
                             if (!MyLocation.Equals(_animationMyLocationEnd))
                             {
                                 InternalUpdateMyLocation(_animationMyLocationEnd);
@@ -353,15 +387,15 @@ public class BoatShapeLayer : BaseLayer, IModifyFeatureLayer, IDisposable
         return _features;
     }
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            _feature.Dispose();
-        }
+    //protected override void Dispose(bool disposing)
+    //{
+    //    if (disposing)
+    //    {
+    //        _feature.Dispose();
+    //    }
 
-        base.Dispose(disposing);
-    }
+    //    base.Dispose(disposing);
+    //}
 
     private bool InternalUpdateMyLocation(MPoint newLocation)
     {
@@ -370,8 +404,9 @@ public class BoatShapeLayer : BaseLayer, IModifyFeatureLayer, IDisposable
         if (!_myLocation.Equals(newLocation))
         {
             _myLocation = newLocation;
-            _feature.Point.X = _myLocation.X;
-            _feature.Point.Y = _myLocation.Y;
+            _feature.Geometry = new Point(_myLocation.X, _myLocation.Y);
+            _feature.Modified();
+            DataHasChanged();
             modified = true;
         }
 
@@ -380,7 +415,12 @@ public class BoatShapeLayer : BaseLayer, IModifyFeatureLayer, IDisposable
 
     private void HandleClicked(object? sender, MapInfoEventArgs e)
     {
-        if (e.MapInfo?.Feature != null && e.MapInfo.Feature.Equals(_feature))
+        //if (e.MapInfo?.Feature != null && e.MapInfo.Feature.Equals(_feature))
+        //{
+        //    Clicked?.Invoke(this, e);
+        //}
+        var feature = e.GetMapInfo([this]).Feature;
+        if (feature?.Equals(_feature) == true)
         {
             Clicked?.Invoke(this, e);
         }

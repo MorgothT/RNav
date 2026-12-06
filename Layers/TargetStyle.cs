@@ -5,16 +5,12 @@ using Mapsui.Rendering;
 using Mapsui.Rendering.Skia.SkiaStyles;
 using Mapsui.Styles;
 using SkiaSharp;
-using System.Diagnostics.CodeAnalysis;
 
 namespace Mapper_v1.Layers;
 
-public class TargetStyle : IStyle
+public class TargetStyle : BaseStyle, IStyle
 {
-    public double MinVisible { get; set; } = 0;
-    public double MaxVisible { get; set; } = double.MaxValue;
-    public bool Enabled { get; set; } = true;
-    public float Opacity { get; set; } = 0.5f;
+    public new float Opacity { get; set; } = 0.5f;
     //public float Scale { get; set; }
     public double Radius { get; set; } = 5;
     public SKColor Color { get; set; }
@@ -23,7 +19,7 @@ public class TargetStyle : IStyle
 
 public class TargetRenderer : ISkiaStyleRenderer
 {
-    public bool Draw(SKCanvas canvas, Viewport viewport, ILayer layer, IFeature feature, IStyle style, IRenderCache renderCache, long iteration)
+    public bool Draw(SKCanvas canvas, Viewport viewport, ILayer layer, IFeature feature, IStyle style, RenderService renderCache, long iteration)
     {
         MPoint worldPoint;
         string name = feature["Name"]?.ToString() ?? string.Empty;
@@ -64,14 +60,14 @@ public class TargetRenderer : ISkiaStyleRenderer
         {
             DrawTargetName(canvas, name, targetStyle);
         }
-        DrawTriangle(canvas, colored,0.25f);
+        DrawTriangle(canvas, colored, 0.25f);
         canvas.DrawPoint(0, 0, colored);
         return true;
     }
     private static void DrawTargetName(SKCanvas canvas, string name, TargetStyle targetStyle)
     {
         SKTypeface typeface;
-        SKPaint textPaint; 
+        SKPaint textPaint;
         SKFont font;
         SKTextBlob textBlob;
         float maxTextWidth = (float)(targetStyle.Radius * 2 * 0.75);
@@ -83,24 +79,27 @@ public class TargetRenderer : ISkiaStyleRenderer
             SKFontStyleSlant.Upright);
         textPaint = new SKPaint
         {
-            Typeface = typeface,
-            TextSize = baseFontSize,
+            //Typeface = typeface,
+            //TextSize = baseFontSize,
             Color = SKColors.Black,
             IsAntialias = true
         };
-        float textWidth = textPaint.MeasureText(name);
+        var textFont = new SKFont(typeface, baseFontSize);
+        float textWidth = textFont.MeasureText(name); //textPaint.MeasureText(name);
         float finalFontSize = baseFontSize;
 
         if (textWidth > maxTextWidth && textWidth > 0)
         {
             finalFontSize = baseFontSize * (maxTextWidth / textWidth);
         }
-        textPaint.TextSize = finalFontSize;
+        //textPaint.TextSize = finalFontSize;
+        textFont.Size = finalFontSize;
         SKRect tightBounds = new();
-        textPaint.MeasureText(name, ref tightBounds);
+        //textPaint.MeasureText(name, ref tightBounds);
+        textFont.MeasureText(name, out tightBounds);
         tightBounds.Offset(0, (float)(targetStyle.Radius / 2.0));
         font = new SKFont(typeface, finalFontSize);
-        textBlob = SKTextBlob.Create(name, font,new(0,-(float)(targetStyle.Radius / 2.0))); 
+        textBlob = SKTextBlob.Create(name, font, new(0, -(float)(targetStyle.Radius / 2.0)));
         float x = -tightBounds.MidX;
         float y = 0;// -tightBounds.MidY ; //-(float)(targetStyle.Radius / 2) - tightBounds.MidY * 2;
         if (textBlob != null)

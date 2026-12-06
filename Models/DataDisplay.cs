@@ -33,7 +33,7 @@ public partial class DataDisplay : ObservableObject
     [ObservableProperty]
     private double depthOffset = 0;
     [ObservableProperty]
-    private MPoint positionOffset = new(0,0);
+    private MPoint positionOffset = new(0, 0);
 
     [ObservableProperty]
     private GGA getGGA = new();
@@ -108,7 +108,7 @@ public partial class DataDisplay : ObservableObject
     }
 
     private void UpdateTime(Type type)
-    {   
+    {
         if (type == null) { return; }
         if (type == typeof(ZDA))
         {

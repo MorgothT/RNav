@@ -2,7 +2,6 @@
 using Mapper_v1.Core;
 using Mapper_v1.Core.Contracts.Services;
 using Mapper_v1.Core.Models;
-using Mapper_v1.Core.Services;
 using Mapper_v1.Models;
 using Mapper_v1.Projections;
 using System.Collections.ObjectModel;
@@ -154,7 +153,7 @@ public class ConfigService : IConfigService
             catch
             {
                 //MapConfig = CreateDefaultMapSettings();
-                MessageBox.Show("Parsing settings falied, please contact support.", "Settings Import Failed",MessageBoxButton.OK,MessageBoxImage.Error);
+                MessageBox.Show("Parsing settings falied, please contact support.", "Settings Import Failed", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
         }
@@ -180,7 +179,7 @@ public class ConfigService : IConfigService
             return;
         }
     }
-    
+
     private void ValidatePrimaryMobile()
     {
         if (MobileConfig?.Mobiles == null) return;

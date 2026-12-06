@@ -25,7 +25,7 @@ public partial class TerminalViewModel : ObservableObject
     public bool IsConnected => _deviceController.IsConnected;
 
 
-    public TerminalViewModel(IDeviceConfig deviceConfig) 
+    public TerminalViewModel(IDeviceConfig deviceConfig)
     {
         _deviceConfig = deviceConfig;
         if (deviceConfig is null)

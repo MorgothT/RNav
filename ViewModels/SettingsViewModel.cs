@@ -2,16 +2,11 @@
 using CommunityToolkit.Mvvm.Input;
 using Mapper_v1.Contracts.Services;
 using Mapper_v1.Contracts.ViewModels;
-using Mapper_v1.Core.Contracts;
 using Mapper_v1.Models;
 using Mapper_v1.Projections;
-using Mapper_v1.Services;
 using Mapper_v1.Views;
 using Microsoft.Extensions.Options;
 using Microsoft.Win32;
-using NetTopologySuite.Geometries;
-using NetTopologySuite.Utilities;
-using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using Velopack;
@@ -106,7 +101,7 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         SaveSettings();
     }
 
-    [RelayCommand(CanExecute =nameof(CanUpdate))]
+    [RelayCommand(CanExecute = nameof(CanUpdate))]
     private async Task Update()
     {
         try

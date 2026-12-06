@@ -1,6 +1,4 @@
-﻿using CommunityToolkit.Mvvm.Input;
-using Mapper_v1.Core.Models.Devices;
-using Mapper_v1.Models;
+﻿using Mapper_v1.Core.Models.Devices;
 using Mapper_v1.ViewModels;
 using Mapper_v1.Views;
 using System.Windows;
@@ -28,7 +26,7 @@ namespace Mapper_v1.Controls
                 MessageBox.Show("Device configuration not found.", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
-            
+
             // Create and show NTRIP settings dialog
             // Create the dialog window and its ViewModel
             var dialogViewModel = new ShellDialogViewModel();
@@ -51,14 +49,14 @@ namespace Mapper_v1.Controls
             }
             // Navigate the dialog's frame to the page
             dialogWindow.GetDialogFrame().Navigate(ntripSettingsPage);
-            
+
             dialogWindow.Title = "NTRIP Settings - " + (deviceConfig.DeviceName ?? "Device");
             dialogWindow.Width = 550;
             dialogWindow.Height = 520;
             // Show as dialog
             dialogWindow.ShowDialog();
             // After the dialog is closed, update the deviceConfig with the new NTRIP settings
-            
+
             if (NtripToggle != null)
             {
                 // 3. Force the IsOn property binding to pull the fresh data from memory

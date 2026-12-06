@@ -1,4 +1,5 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
+using Mapsui;
 using SkiaSharp;
 using SkiaSharp.Views.WPF;
 using System.IO;
@@ -14,7 +15,7 @@ public partial class BoatShape : ObservableObject
     private Color fillColor = Colors.Orange;
     [ObservableProperty]
     private Color outlineColor = Colors.Black;
-    
+
     public List<SKPoint> VesselOutline { get; private set; } = new();
     public List<VesselAnchor> VesselAnchors { get; private set; } = new();
     public List<VesselArc> VesselObjects { get; private set; } = new();
@@ -22,7 +23,7 @@ public partial class BoatShape : ObservableObject
     public SKPaint SKFillColor { get => new() { Color = FillColor.ToSKColor() }; }
     public SKPaint SKOutlineColor { get => new() { Color = OutlineColor.ToSKColor() }; }
     public float Opacity { get; set; } = 0.7f;
-
+    public MRect Extent { get; private set; } = new MRect(0, 0, 0, 0);
     /// <summary>
     /// For Init only
     /// </summary>
@@ -32,7 +33,7 @@ public partial class BoatShape : ObservableObject
         VesselAnchors = [];
         VesselObjects = [];
     }
-    public BoatShape(string path,System.Drawing.Color fill, System.Drawing.Color outline)
+    public BoatShape(string path, System.Drawing.Color fill, System.Drawing.Color outline)
     {
         Path = path;
         ReadBoatShapeFile();
@@ -40,7 +41,7 @@ public partial class BoatShape : ObservableObject
         Color outlineColor = Color.FromArgb(outline.A, outline.R, outline.G, outline.B);
         ChangeColors(fillColor, outlineColor);
     }
-    
+
     public BoatShape(string path, Color fill, Color outline)
     {
         Path = path;
@@ -60,12 +61,12 @@ public partial class BoatShape : ObservableObject
                 foreach (var line in File.ReadAllLines(Path))
                 {
                     if (!line.Contains(' ')) continue;
-                    if (line.StartsWith("ANC")) 
-                    { 
+                    if (line.StartsWith("ANC"))
+                    {
                         AddAnchor(line);
                         continue;
                     }
-                    if (line.StartsWith("ARC")) 
+                    if (line.StartsWith("ARC"))
                     {
                         AddArc(line);
                         continue;
@@ -88,8 +89,25 @@ public partial class BoatShape : ObservableObject
         {
             VesselOutline = CreateMarker();
         }
+        CalculateExtent();
     }
 
+    private void CalculateExtent()
+    {
+        // Calculate the extent of the boat shape based on the vessel outline points
+        if (VesselOutline.Count > 0)
+        {
+            float minX = VesselOutline.Min(p => p.X);
+            float maxX = VesselOutline.Max(p => p.X);
+            float minY = VesselOutline.Min(p => p.Y);
+            float maxY = VesselOutline.Max(p => p.Y);
+            Extent = new MRect(minX, minY, maxX, maxY);
+        }
+        else
+        {
+            Extent = new MRect(0, 0, 0, 0);
+        }
+    }
     private void AddArc(string line)
     {
         var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -156,7 +174,7 @@ public class VesselArc(double p1X = 0, double p1Y = 0, double p2X = 0, double p2
     public double p2Y = p2Y;
     public double radius = radius;
 }
-public class VesselAnchor(double x = 0, double y = 0, string name = "" )
+public class VesselAnchor(double x = 0, double y = 0, string name = "")
 {
     public double X = x;
     public double Y = y;

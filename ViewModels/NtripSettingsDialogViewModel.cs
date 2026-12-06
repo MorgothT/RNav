@@ -1,6 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Mapper_v1.Core.Models;
 using Mapper_v1.Core.Models.Devices;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -28,7 +27,7 @@ public partial class NtripSettingsDialogViewModel : ObservableObject
     private bool isTestingConnection = false;
 
     [ObservableProperty]
-    private ObservableCollection<string> availableMountpoints= [];// = ["click 'Get Mountpoints' to populate"];
+    private ObservableCollection<string> availableMountpoints = [];// = ["click 'Get Mountpoints' to populate"];
 
     private string selectedMountpoint;
     public string SelectedMountpoint
@@ -106,7 +105,7 @@ public partial class NtripSettingsDialogViewModel : ObservableObject
             return;
         }
         // Update the device's NTRIP config
-        CurrentDevice.NtripConfig.IsEnabled = NtripConfig.IsEnabled; 
+        CurrentDevice.NtripConfig.IsEnabled = NtripConfig.IsEnabled;
         CurrentDevice.NtripConfig.ServerAddress = NtripConfig.ServerAddress;
         CurrentDevice.NtripConfig.ServerPort = NtripConfig.ServerPort;
         CurrentDevice.NtripConfig.ConnectionTimeoutMs = NtripConfig.ConnectionTimeoutMs;
@@ -215,7 +214,7 @@ public partial class NtripSettingsDialogViewModel : ObservableObject
         }
         try
         {
-            var mountpoints = await NtripClient.GetMountpointsAsync(NtripConfig.ServerAddress,NtripConfig.ServerPort);
+            var mountpoints = await NtripClient.GetMountpointsAsync(NtripConfig.ServerAddress, NtripConfig.ServerPort);
             if (mountpoints != null && mountpoints.Any())
             {
                 AvailableMountpoints.Clear();

@@ -27,7 +27,7 @@ namespace Mapper_v1.Layers
         //private static readonly ColorConvertor colorConvertor = new();
         public string CRS { get; set; }
 
-        public DxfLayer(ChartItem chart,PointSettings pointSettings)
+        public DxfLayer(ChartItem chart, PointSettings pointSettings)
         {
             //_map = map ?? throw new ArgumentNullException("Map shouldn't be null");
             _path = Path.Exists(chart.Path) ? chart.Path : throw new ArgumentException("Path does not exist");
@@ -57,7 +57,7 @@ namespace Mapper_v1.Layers
             {
                 MessageBox.Show($"Error opening file: {_path}{Environment.NewLine}{ex.Message}");
             }
-            
+
         }
 
         private PointStyle GetPointStyle(PointSettings settings)
@@ -231,7 +231,7 @@ namespace Mapper_v1.Layers
             Color color = labelStyle.ForeColor;
             if (text.Color.IsByLayer == false)
             {
-                color = new Color(text.Color.R, text.Color.G, text.Color.B,(text.Transparency.ToAlpha()));
+                color = new Color(text.Color.R, text.Color.G, text.Color.B, (text.Transparency.ToAlpha()));
             }
             // ignores embeded formating !
             textFeature.Styles.Add(new LabelStyle()
@@ -306,7 +306,7 @@ namespace Mapper_v1.Layers
             var pointFeature = new NetTopologySuite.Geometries.Point(ToCoord(point.Position)).ToFeature();
             //var geofac = NtsGeometryServices.Instance.CreateGeometryFactory();
             //var pointFeature = geofac.CreatePoint(ToCoord(point.Position)).ToFeature();
-            
+
 
             //PointStyle style = pointStyle;
             pointFeature.Styles = [pointStyle];

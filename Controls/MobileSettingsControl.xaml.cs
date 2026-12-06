@@ -1,11 +1,8 @@
-﻿using CommunityToolkit.Mvvm.Input;
-using Mapper_v1.Core.Models;
+﻿using Mapper_v1.Core.Models;
 using Mapper_v1.Core.Services;
-using System.DirectoryServices.ActiveDirectory;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 
 namespace Mapper_v1.Controls
 {
@@ -27,10 +24,10 @@ namespace Mapper_v1.Controls
             {
                 Filter = "Boat Shape Files (*.shp)|*.shp|All Files (*.*)|*.*",
                 Title = "Select Boat Shape File",
-                CustomPlaces = 
+                CustomPlaces =
                 {
                     new Microsoft.Win32.FileDialogCustomPlace(path),
-                    new Microsoft.Win32.FileDialogCustomPlace(@"C:\RNav") 
+                    new Microsoft.Win32.FileDialogCustomPlace(@"C:\RNav")
                 },
                 InitialDirectory = path
             };

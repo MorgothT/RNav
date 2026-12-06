@@ -18,7 +18,7 @@ public partial class ChartsViewModel : ObservableObject
         nameof(MoveTopCommand), nameof(MoveButtomCommand), nameof(RemoveChartCommand), nameof(ExportChartsCommand))]
     private ChartItem selectedChart;
     private readonly IConfigService _configService;
-    
+
     public ChartsViewModel(IConfigService configService)
     {
         _configService = configService;
@@ -36,7 +36,7 @@ public partial class ChartsViewModel : ObservableObject
         OpenFileDialog ofd = new OpenFileDialog
         {
             // INFO: add more Chart types here
-            Filter = @"Vector files (*.shp;*.dxf)|*.shp;*.dxf|Raster files (*.tif;*.ecw)|*.tif;*.ecw|All files (*.*)|*.*"   
+            Filter = @"Vector files (*.shp;*.dxf)|*.shp;*.dxf|Raster files (*.tif;*.ecw)|*.tif;*.ecw|All files (*.*)|*.*"
         };
         if (ofd.ShowDialog() == true)
         {

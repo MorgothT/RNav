@@ -40,7 +40,7 @@ public partial class DataDisplayDialogViewModel : ObservableObject, INavigationA
         foreach (var item in temp)
         {
             if (item.MobileId == DataViewItem.SystemId) continue;
-            if (mobileSettings.Mobiles.Where(c=>c.Id == item.MobileId).Count() == 0)
+            if (mobileSettings.Mobiles.Where(c => c.Id == item.MobileId).Count() == 0)
             {
                 SelectedItems.Remove(item);
             }
@@ -54,12 +54,12 @@ public partial class DataDisplayDialogViewModel : ObservableObject, INavigationA
         {
             new DataViewItem("LOGGING", typeof(bool), DataViewItem.SystemId,false)
         };
-        
+
         int mobileIndex = 1;
         foreach (var mobile in mobileSettings.Mobiles)
         {
             string mobilePrefix = $"{mobile.Name ?? $"Mobile{mobileIndex}"}";
-            AddPropertiesRecursive(mobile.Data, mobilePrefix, itemList,mobile.Id);
+            AddPropertiesRecursive(mobile.Data, mobilePrefix, itemList, mobile.Id);
             mobileIndex++;
         }
         AddDefaultItems(itemList);

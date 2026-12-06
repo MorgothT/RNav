@@ -1,9 +1,7 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
-using System.Diagnostics.CodeAnalysis;
-using System.Windows;
-using System.Windows.Media;
-using ControlzEx.Theming;
 using Mapper_v1.Helpers;
+using System.Diagnostics.CodeAnalysis;
+using System.Windows.Media;
 
 namespace Mapper_v1.Models;
 
@@ -49,7 +47,7 @@ public partial class DataViewItem : ObservableObject
         Type = type;
         Highlight = highlight;
         Color = color ?? Formater.GetThemeForegroundColor();
-        DisplayName = GetDisplayName(name,ShowMobileName) ?? name;
+        DisplayName = GetDisplayName(name, ShowMobileName) ?? name;
         MobileId = mobileId;
         DecimalPlaces = decimalPlaces;
     }

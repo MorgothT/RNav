@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using System.Drawing.Text;
+﻿using System.Drawing.Text;
 using System.Runtime.InteropServices;
 using System.Windows;
 using Velopack;

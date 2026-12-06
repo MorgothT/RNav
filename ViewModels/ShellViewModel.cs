@@ -7,6 +7,7 @@ using System.Collections.ObjectModel;
 using System.Windows.Input;
 
 namespace Mapper_v1.ViewModels;
+
 public class ShellViewModel : ObservableObject
 {
     private readonly INavigationService _navigationService;

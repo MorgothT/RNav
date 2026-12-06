@@ -35,7 +35,7 @@ public partial class TargetsViewModel : ObservableObject
 
     #region Constractor
     public TargetsViewModel(IConfigService configService)
-    {   
+    {
         _configService = configService;
         MapSettings.PropertyChanged += (s, e) =>
         {
@@ -59,7 +59,7 @@ public partial class TargetsViewModel : ObservableObject
         if (sfd.ShowDialog() == true)
         {
             if (File.Exists(sfd.FileName)) { File.Delete(sfd.FileName); }
-            
+
             switch (Path.GetExtension(sfd.FileName))
             {
                 case ".csv":
@@ -72,7 +72,7 @@ public partial class TargetsViewModel : ObservableObject
                         }
                     }
                     break;
-                    case ".xyz":
+                case ".xyz":
                     {
                         using StreamWriter sw = new(sfd.FileName);
                         foreach (Target target in MapSettings.TargetList)
@@ -81,11 +81,11 @@ public partial class TargetsViewModel : ObservableObject
                         }
                     }
                     break;
-                    case ".trg":
-                    default:
+                case ".trg":
+                default:
                     {
                         JsonSerializerOptions options = new JsonSerializerOptions() { WriteIndented = true, };
-                        string targets = JsonSerializer.Serialize<IEnumerable<Target>>(MapSettings.TargetList,options);
+                        string targets = JsonSerializer.Serialize<IEnumerable<Target>>(MapSettings.TargetList, options);
                         File.WriteAllText(sfd.FileName, targets);
                     }
                     break;
@@ -116,9 +116,9 @@ public partial class TargetsViewModel : ObservableObject
                 List<Target> importedTargets = JsonSerializer.Deserialize<List<Target>>(targets);
                 foreach (Target target in importedTargets)
                 {
-                    if (MapSettings.TargetList.Where(x=> x.Equals(target)).Any())    //Skip if same target allready exists
+                    if (MapSettings.TargetList.Where(x => x.Equals(target)).Any())    //Skip if same target allready exists
                     {
-                        continue; 
+                        continue;
                     }
                     if (MapSettings.TargetList.Where(x => x.Id == target.Id).Any() == true) //found target with same Id
                     {
@@ -224,7 +224,7 @@ public partial class TargetsViewModel : ObservableObject
         //var ll = toWgs.Convert(new Converter.Point3d(target.X, target.Y, 0));
         //t.Lat = ll.Y;
         //t.Lon = ll.X;
-        t.Lon = wgs.X; 
+        t.Lon = wgs.X;
         t.Lat = wgs.Y;
     }
     #endregion

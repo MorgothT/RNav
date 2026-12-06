@@ -1,4 +1,4 @@
-﻿using System.Runtime.CompilerServices;
+﻿using SkiaSharp;
 using System.Windows.Media;
 using Color = Mapsui.Styles.Color;
 
@@ -91,5 +91,18 @@ public static class ColorConvertor
     public static System.Windows.Media.Brush ToBrush(this Color color)
     {
         return new SolidColorBrush(color.ToWMColor());
+    }
+
+    public static Color WithAlpha(this Color color, byte alpha)
+    {
+        return new Color(color.R, color.G, color.B, alpha);
+    }
+    public static System.Windows.Media.Color WithAlpha(this System.Windows.Media.Color color, byte alpha)
+    {
+        return System.Windows.Media.Color.FromArgb(alpha, color.R, color.G, color.B);
+    }
+    public static SKColor WithAlpha(this SKColor color, byte alpha)
+    {
+        return new SKColor(color.Red, color.Green, color.Blue, alpha);
     }
 }

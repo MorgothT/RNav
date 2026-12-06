@@ -8,7 +8,6 @@ using NetTopologySuite.Geometries;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Windows;
 using System.Windows.Media;
 
@@ -17,7 +16,7 @@ namespace Mapper_v1.Models;
 public partial class MapSettings : ObservableObject
 {
     [ObservableProperty]
-    [property:JsonIgnore]
+    [property: JsonIgnore]
     private List<string> projectionList;
     [ObservableProperty]
     private string currentProjection;
@@ -31,7 +30,7 @@ public partial class MapSettings : ObservableObject
     private ushort trailDuration;
     [ObservableProperty]
     private string logDirectory;
-    
+
     // Data persistance
     [ObservableProperty]
     private ObservableCollection<ChartItem> chartItems;
@@ -41,7 +40,7 @@ public partial class MapSettings : ObservableObject
     private List<TimedPoint> lastTrail;
     [ObservableProperty]
     private int selectedTargetId;
-    
+
     [ObservableProperty]
     [property: JsonIgnore]
     private Polygon fenceArea;
@@ -115,7 +114,7 @@ public partial class MapSettings : ObservableObject
     //public bool SaveMapSettings(string path = null)
     public bool SaveMapSettings(string path)
     {
-        if(path == null)
+        if (path == null)
         {
             path = defaulName;
         }
@@ -209,7 +208,7 @@ public partial class MapSettings : ObservableObject
     //}
     public void ExportCharts()
     {
-        string charts = JsonSerializer.Serialize(ChartItems,jsonSerializerOptions);
+        string charts = JsonSerializer.Serialize(ChartItems, jsonSerializerOptions);
         var sfd = new SaveFileDialog()
         {
             AddExtension = true,
@@ -243,10 +242,10 @@ public partial class MapSettings : ObservableObject
             {
                 if (append == MessageBoxResult.Cancel) return;
                 if (append == MessageBoxResult.No) ChartItems.Clear();
-                var items = JsonSerializer.Deserialize<ObservableCollection<ChartItem>>(charts,jsonSerializerOptions);
+                var items = JsonSerializer.Deserialize<ObservableCollection<ChartItem>>(charts, jsonSerializerOptions);
                 foreach (var item in items)
                 {
-                    if (ChartItems.Any(i=>i.Path == item.Path) == false) ChartItems.Add(item);
+                    if (ChartItems.Any(i => i.Path == item.Path) == false) ChartItems.Add(item);
                 }
                 //ChartItems = JsonSerializer.Deserialize<ObservableCollection<ChartItem>>(charts,jsonSerializerOptions);
             }

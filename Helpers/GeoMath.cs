@@ -41,7 +41,7 @@ public static class GeoMath
         ProjectionDefaults.Projection.Project("EPSG:3857", "EPSG:4326", offsetPoint);
         return offsetPoint;
     }
-    public static MPoint AddOffsetToWgsPoint( this MPoint point, Point offset)
+    public static MPoint AddOffsetToWgsPoint(this MPoint point, Point offset)
     {
         return point.AddOffsetToWgsPoint(offset.X, offset.Y);
     }

@@ -17,7 +17,7 @@ using Mapsui.Nts.Extensions;
 using Mapsui.Nts.Providers.Shapefile;
 using Mapsui.Projections;
 using Mapsui.Providers;
-using Mapsui.Samples.CustomWidget;
+using Mapsui.Rendering.Skia;
 using Mapsui.Styles;
 using Mapsui.Tiling;
 using Mapsui.UI.Wpf;
@@ -28,7 +28,6 @@ using netDxf.Header;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.IO;
 using Newtonsoft.Json;
-using SkiaSharp;
 using SkiaSharp.Views.WPF;
 using System.Data;
 using System.Diagnostics;
@@ -43,22 +42,13 @@ namespace Mapper_v1.Views;
 
 public partial class MapPage : Page
 {
-    //public List<BoatShapeLayer> MobileLayers = [];
     public Dictionary<Guid, BoatShapeLayer> MobileLayers = new();
     public MemoryLayer BoatTrailLayer;
-
-    //private MapSettings mapSettings = new MapSettings().GetMapSettings();
-    //private CommSettings commSettings = new();
-
     private MPoint measureStart;
     private WritableLayer MeasurementLayer;
     private GenericCollectionLayer<List<IFeature>> TargetsLayer = new();
     private int SelectedTargetId = -1;
     private List<TimedPoint> MyTrail = new();
-    
-    //public bool RecordEnabled;
-   
-    //private static ColorConvertor colorConvertor = new();
     private readonly MapViewModel vm;
     private string ProjectCRS;
 
@@ -104,7 +94,7 @@ public partial class MapPage : Page
     {
         // Handle the new selected target here, e.g., notify the ViewModel or update UI
         // Example: vm can be notified or you can update UI elements
-         vm.OnSelectedTargetChanged(newTarget);
+        vm.OnSelectedTargetChanged(newTarget);
     }
     private void InitMapControl()
     {
@@ -112,32 +102,25 @@ public partial class MapPage : Page
         MapControl.MouseMove += MapControlOnMouseMove;
         MapControl.Info += MapControl_Click;
         MapControl.MouseRightButtonDown += MapControl_MouseRightButtonDown;
-        
+
         MapControl.Map.Navigator.RotationLock = false;
-        MapControl.UnSnapRotationDegrees = 30;
-        MapControl.ReSnapRotationDegrees = 5;
-        MapControl.Renderer.WidgetRenders[typeof(CustomWidget)] = new CustomWidgetSkiaRenderer();
-        //Scale Bar
+        MapControl.Map.Navigator.UnSnapRotation = 30;
+        MapControl.Map.Navigator.ReSnapRotation = 5;
+        // removes default widgets
+        MapControl.Map.Widgets.Clear();
+        // Scale Bar Widget
         MapControl.Map.Widgets.Add(new ScaleBarWidget(MapControl.Map)
         {
             MaxWidth = 100,
             ScaleBarMode = ScaleBarMode.Both,
-            MarginX = 10,
-            MarginY = 10,
+            Margin = new(10, 10),
+            //MarginX = 10,
+            //MarginY = 10,
             HorizontalAlignment = Mapsui.Widgets.HorizontalAlignment.Left,
             SecondaryUnitConverter = NauticalUnitConverter.Instance
         });
-        //MapControl.Map.Widgets.Add(new ZoomInOutWidget()
-        //{
-        //    Orientation = Mapsui.Widgets.Zoom.Orientation.Vertical,
-        //     Size = 20,
-        //    MarginX = 10,
-        //    MarginY = 10,
-        //    HorizontalAlignment = Mapsui.Widgets.HorizontalAlignment.Right,
-        //    VerticalAlignment = Mapsui.Widgets.VerticalAlignment.Bottom,
-        //});
         MapControl.Map.Navigator.OverrideZoomBounds = new MMinMax(1000000, 0.0149); // zoom to about 1m (depens on Lattitude)
-        
+
         try
         {
             SetCRS();
@@ -169,7 +152,7 @@ public partial class MapPage : Page
         int epsg = int.Parse(vm.MapSettings.CurrentProjection.Split(':')[1]);
         ProjectCRS = $"EPSG:{epsg}";
     }
-    
+
 
     #region Data Presistence
     private void LoadSavedTargets()
@@ -190,10 +173,10 @@ public partial class MapPage : Page
     private void InitMapLayers()
     {
         // Special layers
-        foreach (var mobile in vm.Mobiles) 
+        foreach (var mobile in vm.Mobiles)
         {
             MobileShapeSettings shapeSettings = mobile.MobileShapeSettings;
-            var shape = new BoatShape(shapeSettings.ShapePath,shapeSettings.ShapeFill, shapeSettings.ShapeOutline);
+            var shape = new BoatShape(shapeSettings.ShapePath, shapeSettings.ShapeFill, shapeSettings.ShapeOutline);
             if (mobile.IsPrimery)
             {
                 MobileLayers[mobile.Id] = new BoatShapeLayer(MapControl.Map, shape, mobile.Id)
@@ -219,7 +202,7 @@ public partial class MapPage : Page
         {
             //Features = new[] { CreateTrailFeature() },
             Name = "BoatTrail",
-            
+
             Style = new VectorStyle
             {
                 Fill = null,
@@ -235,7 +218,7 @@ public partial class MapPage : Page
         TargetsLayer = new GenericCollectionLayer<List<IFeature>>
         {
             Name = "Targets",
-            IsMapInfoLayer = true,
+            //IsMapInfoLayer = true,
             Style = new TargetStyle()
             {
                 Color = vm.MapSettings.TargetSettings.TargetColor.ToSKColor(),
@@ -246,18 +229,22 @@ public partial class MapPage : Page
         };
 
         // Layer renderers
-        if (MapControl.Renderer is Mapsui.Rendering.Skia.MapRenderer && !MapControl.Renderer.StyleRenderers.ContainsKey(typeof(BoatStyle)))
-        {
-            MapControl.Renderer.StyleRenderers.Add(typeof(BoatStyle), new BoatRenderer());
-        }
-        if (MapControl.Renderer is Mapsui.Rendering.Skia.MapRenderer && !MapControl.Renderer.StyleRenderers.ContainsKey(typeof(TargetStyle)))
-        {
-            MapControl.Renderer.StyleRenderers.Add(typeof(TargetStyle), new TargetRenderer());
-        }
-        if (MapControl.Renderer is Mapsui.Rendering.Skia.MapRenderer && !MapControl.Renderer.StyleRenderers.ContainsKey(typeof(PointStyle)))
-        {
-            MapControl.Renderer.StyleRenderers.Add(typeof(PointStyle), new PointRenderer());
-        }
+        MapRenderer.RegisterStyleRenderer(typeof(BoatStyle), new BoatRenderer());
+        MapRenderer.RegisterStyleRenderer(typeof(TargetStyle), new TargetRenderer());
+        MapRenderer.RegisterStyleRenderer(typeof(PointStyle), new PointRenderer());
+        MapRenderer.RegisterStyleRenderer(typeof(BoatLabelStyle), new BoatLabelRenderer());
+        //if (MapControl.Renderer is Mapsui.Rendering.Skia.MapRenderer && !MapControl.Renderer.StyleRenderers.ContainsKey(typeof(BoatStyle)))
+        //{
+        //    MapControl.Renderer.StyleRenderers.Add(typeof(BoatStyle), new BoatRenderer());
+        //}
+        //if (MapControl.Renderer is Mapsui.Rendering.Skia.MapRenderer && !MapControl.Renderer.StyleRenderers.ContainsKey(typeof(TargetStyle)))
+        //{
+        //    MapControl.Renderer.StyleRenderers.Add(typeof(TargetStyle), new TargetRenderer());
+        //}
+        //if (MapControl.Renderer is Mapsui.Rendering.Skia.MapRenderer && !MapControl.Renderer.StyleRenderers.ContainsKey(typeof(PointStyle)))
+        //{
+        //    MapControl.Renderer.StyleRenderers.Add(typeof(PointStyle), new PointRenderer());
+        //}
 
         // Adding the layers to the map
         if (vm.MapSettings.MapOverlay == true)
@@ -275,7 +262,7 @@ public partial class MapPage : Page
                 Features = new[] { fenceFeature },
                 Style = new VectorStyle
                 {
-                    Fill = new Brush { Color = Color.Transparent},
+                    Fill = new Brush { Color = Color.Transparent },
                     Outline = new Pen { Color = Color.OrangeRed, Width = 2 }
                 }
             };
@@ -283,7 +270,7 @@ public partial class MapPage : Page
         }
         AddCharts();
         LoadLastTrail();
-        if (vm.MapSettings.ShowTargets == true) 
+        if (vm.MapSettings.ShowTargets == true)
         {
             LoadSavedTargets();
             MapControl.Map.Layers.Add(TargetsLayer);
@@ -333,7 +320,7 @@ public partial class MapPage : Page
                             break;
                     }
                 }
-            } 
+            }
             catch (Exception ex)
             {
                 MessageBox.Show($"Error adding chart layer: {chart.Path}\n{ex.Message}");
@@ -450,14 +437,14 @@ public partial class MapPage : Page
             var position = vm.Mobiles.Single(m => m.Id == mobileId).Data.Position;
             MPoint point = new MPoint(position.Longitude, position.Latitude);
             ProjectionDefaults.Projection.Project("EPSG:4326", MapControl.Map.CRS, point);
-            
+
             //var layer = MobileLayers.SingleOrDefault(m => m.MobileId == mobileId);
             var layer = MobileLayers.GetValueOrDefault(mobileId);
             if (layer is null)
             {
                 var mobile = vm.Mobiles.SingleOrDefault(m => m.Id == mobileId);
-                if (mobile is not  null)
-                    layer = MobileLayers.FirstOrDefault(l => string.Equals(l.Value.Name,mobile.Name, StringComparison.OrdinalIgnoreCase)).Value;
+                if (mobile is not null)
+                    layer = MobileLayers.FirstOrDefault(l => string.Equals(l.Value.Name, mobile.Name, StringComparison.OrdinalIgnoreCase)).Value;
             }
             if (layer is null)
             {
@@ -466,11 +453,13 @@ public partial class MapPage : Page
             }
             layer.UpdateMyLocation(point);
             layer.DataHasChanged();
-            if (MapControl.Map.Extent?.Intersects(point.MRect) == false && layer.IsCentered)
+            MRect pointRect = new(point.X, point.Y);
+            if (MapControl.Map.Extent?.Intersects(pointRect) == false && layer.IsCentered)
             {
-                MapControl.Map.Navigator.OverridePanBounds = MapControl.Map.Extent.Join(point.MRect.Grow(1));
+                MapControl.Map.Navigator.OverridePanBounds = MapControl.Map.Extent.Join(pointRect.Grow(1));
                 MapControl.Map.Navigator.CenterOn(point);
             }
+            //var extent = MapControl.Map.Navigator.Viewport.ToExtent();
         }
         catch (Exception)
         {
@@ -592,14 +581,14 @@ public partial class MapPage : Page
     }
     private ILayer CreateDxfLayer(ChartItem chart)
     {
-        var layer = new DxfLayer(chart,vm.MapSettings.PointSettings)
+        var layer = new DxfLayer(chart, vm.MapSettings.PointSettings)
         {
             Opacity = chart.Opacity,
             Enabled = chart.Enabled,
             Name = chart.Name,
             //Style = GetDxfStyles(chart),   //TODO: Change styles so labels don't have circles !
         };
-        
+
         ProjectionDefaults.Projection.Project($"EPSG:{chart.Projection.Split(':')[1]}", MapControl.Map.CRS, layer.Features);
         return layer;
     }
@@ -632,7 +621,7 @@ public partial class MapPage : Page
             //ext = ext.Grow(1.1); //Add 10% margin
             MapControl.Map.Navigator.ZoomToBox(ext);
             MapControl.Map.Navigator.OverridePanBounds = ext;
-            
+
         }
     }
     private static StyleCollection GetShapefileStyles(ChartItem chart)
@@ -686,7 +675,7 @@ public partial class MapPage : Page
         MeasurementLayer.Add(feature);
         MeasurementLayer.Add(label);
     }
-    private void TurnCalloutOff(CalloutStyle currentCallout = null)
+    private void TurnTargetCalloutOff(CalloutStyle currentCallout = null)
     {
         foreach (var feature in TargetsLayer?.Features)
         {
@@ -719,12 +708,12 @@ public partial class MapPage : Page
         MapControl.Refresh();
     }
     private void ClearMeasurements()
-    { 
+    {
         //measurementLayer.Clear();
         Distance.Text = "";
         Bearing.Text = "";
     }
-        
+
     private void RemoveTargetFeature(IFeature feature)
     {
         if (feature is null) { return; }
@@ -769,7 +758,7 @@ public partial class MapPage : Page
             //}
             MapControl.Dispose();
             Trace.WriteLine("Disposed of MapControl");
-            
+
         }
         catch (Exception)
         {
@@ -786,7 +775,7 @@ public partial class MapPage : Page
     /// </summary>
     /// <param name="point"></param>
     /// <param name="fromMap"></param>
-    private void AddNewTarget(MPoint point,bool fromMap = false)
+    private void AddNewTarget(MPoint point, bool fromMap = false)
     {
         // generate a new target id based on the max id in the list
         int id = vm.MapSettings.TargetList.Count == 0 ? 0 : vm.MapSettings.TargetList.Max(x => x.Id) + 1;
@@ -809,7 +798,7 @@ public partial class MapPage : Page
     }
     private void MapControl_Click(object sender, MapInfoEventArgs e)
     {
-        if (e.MapInfo?.WorldPosition is null)
+        if (e.WorldPosition is null)
         {
             return;
         }
@@ -818,7 +807,7 @@ public partial class MapPage : Page
             switch (measureStart is null)
             {
                 case true:
-                    StartMeasurement(e.MapInfo.WorldPosition);  // world pos is Map CRS
+                    StartMeasurement(e.WorldPosition);  // world pos is Map CRS
                     MeasurementLayer.Enabled = true;
                     break;
                 case false:
@@ -829,16 +818,27 @@ public partial class MapPage : Page
         }
         if (vm.TargetMode)
         {
-            AddNewTarget(e.MapInfo.WorldPosition, true);
+            AddNewTarget(e.WorldPosition, true);
         }
         if (!vm.MeasurementMode && !vm.TargetMode)
         {
-            var calloutStyle = e.MapInfo?.Feature?.Styles.Where(s => s is CalloutStyle).Cast<CalloutStyle>().FirstOrDefault();
-            TurnCalloutOff(calloutStyle);
-            if (calloutStyle is not null)
+            // Toggle the callout for the clicked feature, if it has a callout style
+            // INFO: Add Callout layer here
+            List<ILayer> calloutLayers = MobileLayers.Values.Cast<ILayer>().Prepend(TargetsLayer).ToList();
+            var mapInfo = e.GetMapInfo(calloutLayers);
+            var feature = mapInfo?.Feature;
+
+            //var calloutStyle = feature?.Styles.Where(s => s is CalloutStyle).Cast<CalloutStyle>().FirstOrDefault();
+            TurnTargetCalloutOff();
+            if (feature?.Styles.OfType<CalloutStyle>().FirstOrDefault() is { } calloutStyle)
             {
                 calloutStyle.Enabled = !calloutStyle.Enabled;
-                e.MapInfo?.Layer?.DataHasChanged(); // To trigger a refresh of graphics.
+                mapInfo?.Layer?.DataHasChanged(); // To trigger a refresh of graphics.
+            }
+            else if (feature?.Styles.OfType<BoatLabelStyle>().FirstOrDefault() is { } boatLabelStyle)
+            {
+                boatLabelStyle.Enabled = !boatLabelStyle.Enabled;
+                mapInfo?.Layer?.DataHasChanged(); // To trigger a refresh of graphics.
             }
             MapControl.Refresh();
         }
@@ -848,8 +848,8 @@ public partial class MapPage : Page
         if (vm.TargetMode)
         {
             if (TargetsLayer?.Features is null) return;
-            var screenPosition = e.GetPosition(MapControl).ToMapsui();
-            MapInfo info = MapControl.GetMapInfo(screenPosition);
+            var screenPosition = e.GetPosition(MapControl).ToScreenPosition();
+            MapInfo info = MapControl.GetMapInfo(screenPosition, [TargetsLayer]);
             // assigns the first target in the location if exists
             var feature = info.MapInfoRecords.FirstOrDefault(l => l.Layer.Name == "Targets")?.Feature;
             //MyTargets.Features.Remove(info.Feature);
@@ -864,15 +864,15 @@ public partial class MapPage : Page
         else    //Target Selection
         {
             if (TargetsLayer?.Features is null) return;
-            var screenPosition = e.GetPosition(MapControl).ToMapsui();
-            MapInfo info = MapControl.GetMapInfo(screenPosition);
-            if (info.Feature is null || info.Feature.Styles.Where(x=>x.GetType() == typeof(BoatStyle)).Any()) return;
+            var screenPosition = e.GetPosition(MapControl).ToScreenPosition();
+            MapInfo info = MapControl.GetMapInfo(screenPosition, [TargetsLayer]);
+            if (info.Feature is null || info.Feature.Styles.Where(x => x.GetType() == typeof(BoatStyle)).Any()) return;
             if (SelectedTargetId == (int)info.Feature["Id"])
             {
                 // Deselect the target
                 SelectedTargetId = -1;
                 SelectedTarget = null;
-                
+
             }
             else
             {
@@ -947,7 +947,7 @@ public partial class MapPage : Page
         MapControl.Map.Navigator.RotateTo(0);
         SaveMapControlState();
         UpdateMobileDirection(MobileLayers.First().Value.MobileId);
-        
+
     }
     private void SelectedColorChanged(object sender, RoutedPropertyChangedEventArgs<System.Windows.Media.Color?> e)
     {
@@ -996,7 +996,7 @@ public partial class MapPage : Page
                 break;
             case Key.Up:
             case Key.NumPad8:
-            MapControl.Map.Navigator.CenterOn(vp.CenterX, vp.CenterY + vp.Resolution * 64);
+                MapControl.Map.Navigator.CenterOn(vp.CenterX, vp.CenterY + vp.Resolution * 64);
                 break;
             case Key.Down:
             case Key.NumPad2:

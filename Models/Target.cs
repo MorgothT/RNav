@@ -102,13 +102,22 @@ public partial class Target : ObservableObject
         return new CalloutStyle
         {
             Title = content,
-            TitleFont = { FontFamily = null, Size = 12, Italic = false, Bold = true },
+            TitleFont = new Font
+            {
+                FontFamily = null,
+                Size = 12,
+                Italic = false,
+                Bold = true
+            },
             TitleFontColor = Color.Gray,
             MaxWidth = 150,
-            RectRadius = 10,
-            ShadowWidth = 4,
             Enabled = false,
-            SymbolOffset = new Offset(0, radius)
+            Offset = new Offset(0, radius),
+            BalloonDefinition = new CalloutBalloonDefinition
+            {
+                RectRadius = 10,
+                ShadowWidth = 4
+            }
         };
     }
     /// <summary>

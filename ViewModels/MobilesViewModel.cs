@@ -22,7 +22,7 @@ public partial class MobilesViewModel : ObservableObject, INavigationAware
     private Mobile selectedMobile;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(RemoveMobileCommand),nameof(AddDeviceCommand),nameof(RemoveDeviceCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveMobileCommand), nameof(AddDeviceCommand), nameof(RemoveDeviceCommand))]
     [NotifyCanExecuteChangedFor(nameof(TestDeviceCommand))]
     private object selectedDevice;
 
@@ -46,13 +46,13 @@ public partial class MobilesViewModel : ObservableObject, INavigationAware
         {
             Mobiles.Add(new Mobile());
         }
-        
+
         //for debug & design
-        
+
         //Mobiles.Add(DummyMobile());
         //SelectedDevice = Mobiles.FirstOrDefault().Devices.FirstOrDefault();
     }
-    
+
     private Mobile DummyMobile()
     {
         Mobile dummy = new();
@@ -116,7 +116,7 @@ public partial class MobilesViewModel : ObservableObject, INavigationAware
         switch (type)
         {
             //case DeviceType.None:
-                //return;
+            //return;
             case DeviceType.NmeaDevice:
                 SelectedDevice = new NmeaDeviceConfig();
                 break;
@@ -191,11 +191,11 @@ public partial class MobilesViewModel : ObservableObject, INavigationAware
         // Create the dialog window and its ViewModel
         var dialogViewModel = new ShellDialogViewModel() { IsCloseButtonVisible = false };
         var dialogWindow = new ShellDialogWindow(dialogViewModel);
-        
+
         // Create the DataDisplayDialogPage and its ViewModel
         var terminalViewModel = new TerminalViewModel((IDeviceConfig)SelectedDevice);
         var terminalDialogPage = new TerminalDialogPage(terminalViewModel);
-        
+
         // Navigate the dialog's frame to the page
         dialogWindow.GetDialogFrame().Navigate(terminalDialogPage);
         // Show as dialog

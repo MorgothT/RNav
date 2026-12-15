@@ -88,12 +88,15 @@ public partial class ChartItem : ObservableObject
 
     private ChartType GetChartType(string path)
     {
+        // INFO: Add Chart types here:
         return System.IO.Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".shp" => ChartType.Shapefile,
             ".tif" => ChartType.Geotiff,
             ".ecw" => ChartType.Ecw,
             ".dxf" => ChartType.Dxf,
+            ".xyz" => ChartType.Xyz,
+            ".csv" => ChartType.Xyz,
             _ => ChartType.Unsupported,
         };
     }
@@ -128,6 +131,7 @@ public enum ChartType
     Geotiff,
     Dxf,
     Ecw,
+    Xyz,
     Unsupported = -1
 }
 

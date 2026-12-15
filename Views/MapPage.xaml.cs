@@ -28,9 +28,11 @@ using netDxf.Header;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.IO;
 using Newtonsoft.Json;
+using OpenTK.Graphics.ES11;
 using SkiaSharp.Views.WPF;
 using System.Data;
 using System.Diagnostics;
+using System.Diagnostics.Eventing.Reader;
 using System.IO;
 using System.Text;
 using System.Windows;
@@ -316,6 +318,11 @@ public partial class MapPage : Page
                         case ChartType.Ecw:
                             MapControl.Map.Layers.Add(CreateEcwLayer(chart));
                             break;
+                        case ChartType.Xyz:
+                            MapControl.Map.Layers.Add(CreateSurfaceLayer(chart));
+                            break;
+                        case ChartType.Unsupported:
+                            break;
                         default:
                             break;
                     }
@@ -579,7 +586,7 @@ public partial class MapPage : Page
         };
         return layer;
     }
-    private ILayer CreateDxfLayer(ChartItem chart)
+    private DxfLayer CreateDxfLayer(ChartItem chart)
     {
         var layer = new DxfLayer(chart, vm.MapSettings.PointSettings)
         {
@@ -592,7 +599,21 @@ public partial class MapPage : Page
         ProjectionDefaults.Projection.Project($"EPSG:{chart.Projection.Split(':')[1]}", MapControl.Map.CRS, layer.Features);
         return layer;
     }
-
+    private static SurfaceLayer CreateSurfaceLayer(ChartItem chart)
+    {
+        string crs = $"EPSG:{chart.Projection.Split(':')[1]}";
+        // LineWidth used as boolean for IsElevation
+        SurfaceProvider provider = new(chart.Path, crs,chart.MaxResulotion,chart.LineWidth);
+        var layer = new SurfaceLayer
+        {
+            DataSource = provider,
+            Style = null,
+            Opacity = chart.Opacity,
+            Name = chart.Name,
+            Enabled = chart.Enabled,
+        };
+        return layer;
+    }
     #endregion
 
     #region Helpers
@@ -901,9 +922,33 @@ public partial class MapPage : Page
     {
         var screenPosition = e.GetPosition(MapControl);
         var worldPosition = MapControl.Map.Navigator.Viewport.ScreenToWorld(screenPosition.X, screenPosition.Y);    // Map CRS
+        var mapPosition = worldPosition.Copy();
         ProjectionDefaults.Projection.Project(MapControl.Map.CRS, ProjectCRS, worldPosition);                        // Project CRS
         MousePosX.Text = $"{worldPosition.X:F2}";
         MousePosY.Text = $"{worldPosition.Y:F2}";
+        // if on top of depth surface display depth
+        List<double> depths = new();
+        foreach (var surfaceLayer in MapControl.Map.Layers)
+        {
+            if (surfaceLayer is not null && surfaceLayer is SurfaceLayer layer)
+            {
+                //MousePosZ.Text = string.Empty;
+                if (layer.DataSource is SurfaceProvider surfaceProvider)
+                {
+                    if (surfaceProvider.TryGetDepth(mapPosition.X, mapPosition.Y, out double depth))
+                        depths.Add(depth);
+                }
+            }
+        }
+        // update depth from top most surface.
+        if (depths.Count > 0)
+        {
+            MousePosZ.Text = $"{depths.Last():F2}";
+        }
+        else
+        {
+            MousePosZ.Text = string.Empty;
+        }
         if (vm.MeasurementMode)
         {
             if (measureStart is not null)

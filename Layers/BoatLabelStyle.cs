@@ -58,7 +58,6 @@ namespace Mapper_v1.Layers
                 return false;
             if (layer is not BoatShapeLayer boatLayer)
                 return false;
-            //REDO: shape rotation calc
 
             MPoint offset = new MPoint(5, 5);
             MPoint worldPoint = feature.Extent.Centroid;

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Mapper_v1.Contracts.Services;
 using Mapper_v1.Models;
 using Microsoft.Win32;
+using System.Text;
 
 namespace Mapper_v1.ViewModels;
 
@@ -33,10 +34,16 @@ public partial class ChartsViewModel : ObservableObject
     [RelayCommand]
     private void AddChart()
     {
+        // INFO: add more Chart types here
+        StringBuilder builder = new StringBuilder()
+            .Append("Vector files(*.shp; *.dxf)| *.shp; *.dxf")
+            .Append("|Raster files (*.tif;*.ecw)|*.tif;*.ecw")
+            .Append("|XYZ files (*.xyz;*.csv)|*.xyz;*.csv")
+            .Append("|All files (*.*)|*.*");
         OpenFileDialog ofd = new OpenFileDialog
         {
-            // INFO: add more Chart types here
-            Filter = @"Vector files (*.shp;*.dxf)|*.shp;*.dxf|Raster files (*.tif;*.ecw)|*.tif;*.ecw|All files (*.*)|*.*"
+            Filter = builder.ToString()
+            //@"Vector files (*.shp;*.dxf)|*.shp;*.dxf|Raster files (*.tif;*.ecw)|*.tif;*.ecw|All files (*.*)|*.*"
         };
         if (ofd.ShowDialog() == true)
         {

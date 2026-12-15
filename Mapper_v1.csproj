@@ -104,6 +104,7 @@
     <PackageReference Include="Mapsui.Extensions" Version="5.2.0" />
     <PackageReference Include="Mapsui.Nts" Version="5.2.0" />
     <PackageReference Include="Mapsui.Wpf" Version="5.2.0" />
+    <PackageReference Include="Marteam.Tinner" Version="1.0.2" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
     <PackageReference Include="netDxf" Version="2023.11.10" />
     <PackageReference Include="NetTopologySuite" Version="2.6.0" />

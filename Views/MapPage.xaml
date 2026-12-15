@@ -266,6 +266,9 @@
             <TextBlock Text="Cursur Y:" VerticalAlignment="Center" Margin="{StaticResource SmallRightMargin}"/>
             <TextBlock x:Name="MousePosY" Text="" VerticalAlignment="Center" FontSize="14" IsEnabled="False" FontWeight="Bold"/>
             <Separator Style="{StaticResource MahApps.Styles.Separator.StatusBar}" Margin="{StaticResource SmallLeftRightMargin}"/>
+            <TextBlock Text="Cursur Z:" VerticalAlignment="Center" Margin="{StaticResource SmallRightMargin}"/>
+            <TextBlock x:Name="MousePosZ" Text="" VerticalAlignment="Center" FontSize="14" IsEnabled="False" FontWeight="Bold"/>
+            <Separator Style="{StaticResource MahApps.Styles.Separator.StatusBar}" Margin="{StaticResource SmallLeftRightMargin}"/>
             <StackPanel Orientation="Horizontal" Visibility="{Binding MeasurementMode,Converter={StaticResource BooleanToVisibilityConverter}}">
                 <TextBlock Text="Distance:" VerticalAlignment="Center" Margin="{StaticResource SmallRightMargin}"/>
                 <TextBlock x:Name="Distance" Text="" VerticalAlignment="Center" FontSize="14" IsEnabled="False" FontWeight="Bold" Foreground="Green"/>

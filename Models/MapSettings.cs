@@ -54,7 +54,7 @@ public partial class MapSettings : ObservableObject
     [ObservableProperty]
     private TargetSettings targetSettings = new TargetSettings();
     [ObservableProperty]
-    private bool mapOverlay;
+    private MapOverlayType mapOverlay;
     [ObservableProperty]
     private bool showTargets = true;
 
@@ -97,7 +97,7 @@ public partial class MapSettings : ObservableObject
         defaultSettings.TrailDuration = 0;
         defaultSettings.LastTrail = [];
         defaultSettings.LogDirectory = @"C:\RNav\Logs";
-        defaultSettings.MapOverlay = false;
+        defaultSettings.MapOverlay = MapOverlayType.None;
         defaultSettings.SelectedTargetId = -1;
         defaultSettings.PointSettings = new PointSettings()
         {

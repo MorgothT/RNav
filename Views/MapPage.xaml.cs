@@ -33,6 +33,7 @@ using NetTopologySuite.Geometries;
 using NetTopologySuite.IO;
 using Newtonsoft.Json;
 using SkiaSharp.Views.WPF;
+using System.ComponentModel;
 using System.Data;
 using System.Diagnostics;
 using System.IO;
@@ -708,9 +709,10 @@ public partial class MapPage : Page
     {
         //MyBoatLayer.MyLocation.X.ToString();
         MRect ext = null;
-        foreach (var layer in MapControl.Map.Layers)
+        var activeLayers = MapControl.Map.Layers.GetLayersOfAllGroups().Except(MapControl.Map.Layers.GetLayers(-1));
+        foreach (var layer in activeLayers)
         {
-            if (layer.Enabled && layer.Name != "MapOvelay")
+            if (layer.Enabled)
             {
                 if (ext is null)
                 {
@@ -728,7 +730,7 @@ public partial class MapPage : Page
         {
             //ext = ext.Grow(1.1); //Add 10% margin
             MapControl.Map.Navigator.ZoomToBox(ext);
-            MapControl.Map.Navigator.OverridePanBounds = ext;
+            //MapControl.Map.Navigator.OverridePanBounds = ext; // lock the panning to data
 
         }
     }
@@ -853,11 +855,13 @@ public partial class MapPage : Page
         LoadViewport();
         Focusable = true;
         Focus();
+        vm?.MapSettings.PropertyChanged += OverlayChanged;
     }
     private void Page_Unloaded(object sender, RoutedEventArgs e)
     {
         try
         {
+            vm?.MapSettings.PropertyChanged -= OverlayChanged;
             SaveMapControlState();
             SaveViewport();
             //foreach (var device in devices)
@@ -871,6 +875,13 @@ public partial class MapPage : Page
         catch (Exception)
         {
             MessageBox.Show("Failed to close map properly.");
+        }
+    }
+    private void OverlayChanged(object sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MapViewModel.MapSettings.MapOverlay))
+        {
+            SetOverlayMode(vm.MapSettings.MapOverlay);
         }
     }
     private void ZoomExtent_Click(object sender, RoutedEventArgs e)
@@ -1150,8 +1161,6 @@ public partial class MapPage : Page
     {
         AddNewTarget(MobileLayers.First().Value.MyLocation, true);
     }
-    #endregion
-
     private void ToggleMeasure_Click(object sender, RoutedEventArgs e)
     {
         if (vm.MeasurementMode)
@@ -1168,5 +1177,6 @@ public partial class MapPage : Page
             MapControl.Cursor = Cursors.Arrow;
         }
     }
+    #endregion
 }
 

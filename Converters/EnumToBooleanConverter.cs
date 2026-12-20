@@ -24,6 +24,10 @@ public class EnumToBooleanConverter : IValueConverter
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
     {
+        if (value is not true || parameter is null)
+        {
+            return Binding.DoNothing;
+        }
         if (parameter is string enumString)
         {
             return Enum.Parse(EnumType, enumString);

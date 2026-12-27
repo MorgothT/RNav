@@ -686,22 +686,22 @@ public partial class MapPage : Page
         };
         return layer;
     }
-    public static TileLayer CreateSatelliteLayer()
-    {
-        // Example using Esri World Imagery (note: check Esri's terms of use for production/commercial apps)
-        var tileSource = new HttpTileSource(
-            tileSchema: new GlobalSphericalMercator(),
-            urlFormatter: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-            name: "EsriSatellite",
-            configureHttpRequestMessage: r =>
-                r.Headers.TryAddWithoutValidation("User-Agent", "RNav-Sat")
-        );
+    //public static TileLayer CreateSatelliteLayer()
+    //{
+    //    // Example using Esri World Imagery (note: check Esri's terms of use for production/commercial apps)
+    //    var tileSource = new HttpTileSource(
+    //        tileSchema: new GlobalSphericalMercator(),
+    //        urlFormatter: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    //        name: "EsriSatellite",
+    //        configureHttpRequestMessage: r =>
+    //            r.Headers.TryAddWithoutValidation("User-Agent", "RNav-Sat")
+    //    );
 
-        return new TileLayer(tileSource)
-        {
-            Name = "Satellite"
-        };
-    }
+    //    return new TileLayer(tileSource)
+    //    {
+    //        Name = "Satellite"
+    //    };
+    //}
     #endregion
 
     #region Helpers
@@ -823,7 +823,6 @@ public partial class MapPage : Page
         Distance.Text = "";
         Bearing.Text = "";
     }
-
     private void RemoveTargetFeature(IFeature feature)
     {
         if (feature is null) { return; }
@@ -915,6 +914,7 @@ public partial class MapPage : Page
         TargetsLayer.DataHasChanged();
         MapControl.Refresh();
     }
+    // Handles all left clicks on the map depending on current map mode
     private void MapControl_Click(object sender, MapInfoEventArgs e)
     {
         if (e.WorldPosition is null)
@@ -962,6 +962,7 @@ public partial class MapPage : Page
             MapControl.Refresh();
         }
     }
+    // Handles all right clicks on the map depending on current map mode
     private void MapControl_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (vm.TargetMode)
@@ -985,7 +986,7 @@ public partial class MapPage : Page
             if (TargetsLayer?.Features is null) return;
             var screenPosition = e.GetPosition(MapControl).ToScreenPosition();
             MapInfo info = MapControl.GetMapInfo(screenPosition, [TargetsLayer]);
-            if (info.Feature is null || info.Feature.Styles.Where(x => x.GetType() == typeof(BoatStyle)).Any()) return;
+            if (info.Feature is null || info.Feature.Styles.Any(x => x.GetType() == typeof(BoatStyle))) return;
             if (SelectedTargetId == (int)info.Feature["Id"])
             {
                 // Deselect the target
@@ -1016,6 +1017,7 @@ public partial class MapPage : Page
             MapControl.Refresh();
         }
     }
+    // Updating cursor position & depth (if available)
     private void MapControlOnMouseMove(object sender, MouseEventArgs e)
     {
         var screenPosition = e.GetPosition(MapControl);
@@ -1154,8 +1156,6 @@ public partial class MapPage : Page
         }
         e.Handled = true;
     }
-    //TODO: Move to context menu on map?
-    //TODO: move Add Target button placement?
     // Add target at the primery boat current location
     private void AddTarget_Click(object sender, RoutedEventArgs e)
     {

@@ -13,9 +13,10 @@
            d:DesignHeight="450" d:DesignWidth="800">  
   <UserControl.Resources>  
       <converters:EnumToBooleanConverter x:Key="EnumToBooleanConnctionType" EnumType="core:ConnectionType"/>  
-      <converters:EnumFlagValueConverter x:Key="DataTypeValueConverter" />  
-      <converters:EnumFlagValueConverter x:Key="NmeaSentencesValueConverter" />  
-   </UserControl.Resources>  
+      <converters:EnumFlagValueConverter x:Key="DataTypeValueConverter"/>  
+      <converters:EnumFlagValueConverter x:Key="NmeaSentencesValueConverter"/>
+        <converters:TimespanFormatConverter x:Key="TimespanFormat"/>
+    </UserControl.Resources>  
    <UserControl.Style>  
        <Style TargetType="UserControl">
            <Style.Triggers>  
@@ -45,16 +46,42 @@
 					<ColumnDefinition Width="*"/>
 					<ColumnDefinition Width="auto"/>
 			   </Grid.ColumnDefinitions>
-			   <StackPanel Orientation="Vertical" >
-					<StackPanel Orientation="Horizontal">
-						<TextBlock Text="Name:" Margin="0,3"/>
-						<TextBox Text="{Binding DeviceName}" Margin="5,0" Style="{DynamicResource ConnectionInput}"/>
-					</StackPanel>
-					<StackPanel Orientation="Horizontal">
-						<TextBlock Text="Connection Type:" Margin="0,3"/>
-						<ComboBox ItemsSource="{help:Enum core:ConnectionType}" SelectedItem="{Binding PortConfig.Type}" Margin="5,0" VerticalAlignment="Center"/>
-					</StackPanel>
-                    <local:SerialPortSettingsControl DataContext="{Binding PortConfig}">
+			   <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="auto"/>
+                        <ColumnDefinition Width="auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="auto"/>
+                        <ColumnDefinition Width="auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="auto"/>
+                        <RowDefinition Height="auto"/>
+                        <RowDefinition Height="auto"/>
+                    </Grid.RowDefinitions>
+					<TextBlock Text="Device Name:" 
+                               Grid.Row="0" Grid.Column="0"
+                               VerticalAlignment="Center"/>
+                    <TextBox Text="{Binding DeviceName}" 
+                             Grid.Row="0" Grid.Column="1"
+                             Margin="5,2,0,2"
+                             Style="{DynamicResource ConnectionInput}"/>
+                    <TextBlock Text="Connection Type:" 
+                               Grid.Row="1" Grid.Column="0"
+                               VerticalAlignment="Center" />
+					<ComboBox ItemsSource="{help:Enum core:ConnectionType}" 
+                              SelectedItem="{Binding PortConfig.Type}" 
+                              Grid.Row="1" Grid.Column="1"
+                              Margin="5,2,0,2"
+                              VerticalAlignment="Center"/>
+                    <TextBlock Text="Timeout:"
+                              Grid.Row="0" Grid.Column="3"
+                               VerticalAlignment="Center"/>
+                    <TextBox Text="{Binding ConnectionTimeout, Converter={StaticResource TimespanFormat}}"
+                             Grid.Row="0" Grid.Column="4"
+                             Margin="5,2,10,2" MinWidth="30"
+                             HorizontalContentAlignment="Center"/>
+                    <local:SerialPortSettingsControl DataContext="{Binding PortConfig}" Grid.Row="2" Grid.ColumnSpan="5">
 						<local:SerialPortSettingsControl.Style>
 							<Style TargetType="local:SerialPortSettingsControl">
 								<Setter Property="Visibility" Value="Collapsed"/>
@@ -66,7 +93,7 @@
 							</Style>
 						</local:SerialPortSettingsControl.Style>
 					</local:SerialPortSettingsControl>
-					<local:NetworkSettingsControl DataContext="{Binding PortConfig}">
+                    <local:NetworkSettingsControl DataContext="{Binding PortConfig}" Grid.Row="2" Grid.ColumnSpan="5">
 						<local:NetworkSettingsControl.Style>
 							<Style TargetType="local:NetworkSettingsControl">
 								<Setter Property="Visibility" Value="Collapsed"/>
@@ -84,7 +111,7 @@
                     <!-- For debug only 
 			   <TextBlock Text="{Binding PortConfig.PortName}"/>  
 			   -->
-				</StackPanel>
+				</Grid>
                 <!-- NTRIP Settings Button -->
                 <GroupBox Grid.Column="1" Header="NTRIP" Margin="{StaticResource XXSmallBottomMargin}">
                     <DockPanel>
@@ -97,8 +124,7 @@
                     </DockPanel>
                 </GroupBox>
             </Grid>
-            <!-- IMPROVE: Move ui to NMEA specific user control -->
-            <Grid Grid.Row="5">  
+            <Grid Grid.Row="5" Name="NMEAControls">  
                <Grid.ColumnDefinitions>  
                    <ColumnDefinition Width="*"/>  
                    <ColumnDefinition Width="*"/>
@@ -113,11 +139,6 @@
                    </StackPanel>  
                </GroupBox>  
                <GroupBox Header="NMEA sentences to use" Grid.Column="1">  
-                   <!--  
-                   <GroupBox.Header>  
-                       <TextBlock Text="NMEA sentences to use" VerticalAlignment="Center" HorizontalAlignment="Center"/>  
-                   </GroupBox.Header>   
-                   -->  
                    <Grid>  
                        <Grid.ColumnDefinitions>  
                            <ColumnDefinition Width="*"/>  

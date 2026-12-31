@@ -1,4 +1,7 @@
-﻿using Mapper_v1.Converters;
+﻿using BruTile.Cache;
+using BruTile.Predefined;
+using BruTile.Web;
+using Mapper_v1.Converters;
 using Mapper_v1.Core.Models;
 using Mapper_v1.Core.Projections;
 using Mapper_v1.Helpers;
@@ -20,6 +23,7 @@ using Mapsui.Providers;
 using Mapsui.Rendering.Skia;
 using Mapsui.Styles;
 using Mapsui.Tiling;
+using Mapsui.Tiling.Layers;
 using Mapsui.UI.Wpf;
 using Mapsui.UI.Wpf.Extensions;
 using Mapsui.Widgets.ScaleBar;
@@ -28,17 +32,17 @@ using netDxf.Header;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.IO;
 using Newtonsoft.Json;
-using OpenTK.Graphics.ES11;
 using SkiaSharp.Views.WPF;
+using System.ComponentModel;
 using System.Data;
 using System.Diagnostics;
-using System.Diagnostics.Eventing.Reader;
 using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using Windows.System.Update;
 
 namespace Mapper_v1.Views;
 
@@ -68,6 +72,12 @@ public partial class MapPage : Page
             }
         }
     }
+
+    private TileLayer _osm;
+    private TileLayer _sat;
+    private TileLayer _labels;
+    private TileLayer _nautical;
+
     public MapPage(MapViewModel viewModel)
     {
         InitializeComponent();
@@ -91,6 +101,7 @@ public partial class MapPage : Page
             Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => UpdateMobilePosition(mobileId)));
             Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => UpdateTrail(mobileId)));
         };
+        
     }
     private void OnSelectedTargetChanged(Target newTarget)
     {
@@ -151,7 +162,7 @@ public partial class MapPage : Page
     {
         MapControl.Map.CRS = "EPSG:3857";
         ProjectionDefaults.Projection = new WktProjections(); //new IsraelProjections();
-        int epsg = int.Parse(vm.MapSettings.CurrentProjection.Split(':')[1]);
+        int epsg = int.Parse(vm.MapSettings.CurrentProjection.Split(':')[1]); 
         ProjectCRS = $"EPSG:{epsg}";
     }
 
@@ -235,26 +246,10 @@ public partial class MapPage : Page
         MapRenderer.RegisterStyleRenderer(typeof(TargetStyle), new TargetRenderer());
         MapRenderer.RegisterStyleRenderer(typeof(PointStyle), new PointRenderer());
         MapRenderer.RegisterStyleRenderer(typeof(BoatLabelStyle), new BoatLabelRenderer());
-        //if (MapControl.Renderer is Mapsui.Rendering.Skia.MapRenderer && !MapControl.Renderer.StyleRenderers.ContainsKey(typeof(BoatStyle)))
-        //{
-        //    MapControl.Renderer.StyleRenderers.Add(typeof(BoatStyle), new BoatRenderer());
-        //}
-        //if (MapControl.Renderer is Mapsui.Rendering.Skia.MapRenderer && !MapControl.Renderer.StyleRenderers.ContainsKey(typeof(TargetStyle)))
-        //{
-        //    MapControl.Renderer.StyleRenderers.Add(typeof(TargetStyle), new TargetRenderer());
-        //}
-        //if (MapControl.Renderer is Mapsui.Rendering.Skia.MapRenderer && !MapControl.Renderer.StyleRenderers.ContainsKey(typeof(PointStyle)))
-        //{
-        //    MapControl.Renderer.StyleRenderers.Add(typeof(PointStyle), new PointRenderer());
-        //}
 
         // Adding the layers to the map
-        if (vm.MapSettings.MapOverlay == true)
-        {
-            var osm = OpenStreetMap.CreateTileLayer("RNav_OSM");
-            osm.Name = "MapOvelay";
-            MapControl.Map.Layers.Insert(0, osm);
-        }
+        AddOverlayLayers(vm.MapSettings.MapOverlay);
+
         if (vm.MapSettings.FenceArea != null)
         {
             var fenceFeature = vm.MapSettings.FenceArea.ToProjectedFeature(ProjectCRS, MapControl.Map.CRS);
@@ -284,6 +279,83 @@ public partial class MapPage : Page
         }
         MapControl.Map.Layers.Add(MeasurementLayer);
         //TODO: UI to move charts order and enable layers
+    }
+
+    private void AddOverlayLayers(MapOverlayType mapOverlayType)
+    {
+        // Tile Cache
+        string baseCacheDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "RNav", "TileCache");
+        // create & add the layers
+        _osm = CreateCachedLayer(
+            name: "OpenStreetMap",
+            url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+            cacheFolder: Path.Combine(baseCacheDir, "OSM"),
+            format: "png",
+            20
+            );
+        _sat = CreateCachedLayer(
+            name: "EsriSatellite",
+            url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+            cacheFolder: Path.Combine(baseCacheDir, "Satellite"),
+            format: "jpg",
+            maxZoom: 18
+        );
+        _labels = CreateCachedLayer(
+            name: "HybridLabels",
+            url: "https://server.arcgisonline.com/arcgis/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+            cacheFolder: Path.Combine(baseCacheDir, "Labels"),
+            format: "png",
+            maxZoom: 18
+        );
+        _nautical = CreateCachedLayer(
+            name: "OpenSeaMap",
+            url: "https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png",
+            cacheFolder: Path.Combine(baseCacheDir, "Seamarks"),
+            format: "png",
+            maxZoom: 18
+        );
+        MapControl.Map.Layers.Add(_osm, -1);
+        MapControl.Map.Layers.Add(_sat, -1);
+        MapControl.Map.Layers.Add(_labels, -1);
+        MapControl.Map.Layers.Add(_nautical, -1);
+
+        //_osm = OpenStreetMap.CreateTileLayer("RNav_OSM");
+        //MapControl.Map.Layers.AddOnBottom(_osm, -1);
+        //_sat = CreateSatelliteLayer();
+        //MapControl.Map.Layers.AddOnBottom(_sat, -1);
+
+        //"https://server.arcgisonline.com/Reference/World_Boundaries_and_Places/MapServer/tile/"
+        //"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        // set the active one
+        SetOverlayMode(mapOverlayType);
+    }
+
+    private void SetOverlayMode(MapOverlayType mapOverlayType)
+    {
+        _osm.Enabled = mapOverlayType == MapOverlayType.OpenStreetMap;
+        _sat.Enabled = mapOverlayType == MapOverlayType.Satallite || mapOverlayType == MapOverlayType.Hybrid;
+        _labels.Enabled = mapOverlayType == MapOverlayType.Hybrid;
+        _nautical.Enabled = mapOverlayType == MapOverlayType.Nautical;
+        MapControl.Map.RefreshData();
+    }
+
+    private static TileLayer CreateCachedLayer(
+        string name, string url, string cacheFolder, string format, int maxZoom)
+    {
+        var cache = new FileCache(cacheFolder, format);
+
+        var source = new HttpTileSource(
+            tileSchema: new GlobalSphericalMercator(0, maxZoom),
+            urlFormatter: url,
+            name: name,
+            persistentCache: cache,
+            configureHttpRequestMessage: r =>
+                r.Headers.TryAddWithoutValidation("User-Agent", "RNav")
+        );
+
+        return new TileLayer(source) { Name = name };
     }
     private void AddCharts()
     {
@@ -614,6 +686,22 @@ public partial class MapPage : Page
         };
         return layer;
     }
+    //public static TileLayer CreateSatelliteLayer()
+    //{
+    //    // Example using Esri World Imagery (note: check Esri's terms of use for production/commercial apps)
+    //    var tileSource = new HttpTileSource(
+    //        tileSchema: new GlobalSphericalMercator(),
+    //        urlFormatter: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    //        name: "EsriSatellite",
+    //        configureHttpRequestMessage: r =>
+    //            r.Headers.TryAddWithoutValidation("User-Agent", "RNav-Sat")
+    //    );
+
+    //    return new TileLayer(tileSource)
+    //    {
+    //        Name = "Satellite"
+    //    };
+    //}
     #endregion
 
     #region Helpers
@@ -621,9 +709,10 @@ public partial class MapPage : Page
     {
         //MyBoatLayer.MyLocation.X.ToString();
         MRect ext = null;
-        foreach (var layer in MapControl.Map.Layers)
+        var activeLayers = MapControl.Map.Layers.GetLayersOfAllGroups().Except(MapControl.Map.Layers.GetLayers(-1));
+        foreach (var layer in activeLayers)
         {
-            if (layer.Enabled && layer.Name != "MapOvelay")
+            if (layer.Enabled)
             {
                 if (ext is null)
                 {
@@ -641,7 +730,7 @@ public partial class MapPage : Page
         {
             //ext = ext.Grow(1.1); //Add 10% margin
             MapControl.Map.Navigator.ZoomToBox(ext);
-            MapControl.Map.Navigator.OverridePanBounds = ext;
+            //MapControl.Map.Navigator.OverridePanBounds = ext; // lock the panning to data
 
         }
     }
@@ -734,7 +823,6 @@ public partial class MapPage : Page
         Distance.Text = "";
         Bearing.Text = "";
     }
-
     private void RemoveTargetFeature(IFeature feature)
     {
         if (feature is null) { return; }
@@ -766,11 +854,13 @@ public partial class MapPage : Page
         LoadViewport();
         Focusable = true;
         Focus();
+        vm?.MapSettings.PropertyChanged += OverlayChanged;
     }
     private void Page_Unloaded(object sender, RoutedEventArgs e)
     {
         try
         {
+            vm?.MapSettings.PropertyChanged -= OverlayChanged;
             SaveMapControlState();
             SaveViewport();
             //foreach (var device in devices)
@@ -784,6 +874,13 @@ public partial class MapPage : Page
         catch (Exception)
         {
             MessageBox.Show("Failed to close map properly.");
+        }
+    }
+    private void OverlayChanged(object sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MapViewModel.MapSettings.MapOverlay))
+        {
+            SetOverlayMode(vm.MapSettings.MapOverlay);
         }
     }
     private void ZoomExtent_Click(object sender, RoutedEventArgs e)
@@ -817,6 +914,7 @@ public partial class MapPage : Page
         TargetsLayer.DataHasChanged();
         MapControl.Refresh();
     }
+    // Handles all left clicks on the map depending on current map mode
     private void MapControl_Click(object sender, MapInfoEventArgs e)
     {
         if (e.WorldPosition is null)
@@ -864,6 +962,7 @@ public partial class MapPage : Page
             MapControl.Refresh();
         }
     }
+    // Handles all right clicks on the map depending on current map mode
     private void MapControl_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (vm.TargetMode)
@@ -887,7 +986,7 @@ public partial class MapPage : Page
             if (TargetsLayer?.Features is null) return;
             var screenPosition = e.GetPosition(MapControl).ToScreenPosition();
             MapInfo info = MapControl.GetMapInfo(screenPosition, [TargetsLayer]);
-            if (info.Feature is null || info.Feature.Styles.Where(x => x.GetType() == typeof(BoatStyle)).Any()) return;
+            if (info.Feature is null || info.Feature.Styles.Any(x => x.GetType() == typeof(BoatStyle))) return;
             if (SelectedTargetId == (int)info.Feature["Id"])
             {
                 // Deselect the target
@@ -918,6 +1017,7 @@ public partial class MapPage : Page
             MapControl.Refresh();
         }
     }
+    // Updating cursor position & depth (if available)
     private void MapControlOnMouseMove(object sender, MouseEventArgs e)
     {
         var screenPosition = e.GetPosition(MapControl);
@@ -1056,15 +1156,11 @@ public partial class MapPage : Page
         }
         e.Handled = true;
     }
-    //TODO: Move to context menu on map?
-    //TODO: move Add Target button placement?
     // Add target at the primery boat current location
     private void AddTarget_Click(object sender, RoutedEventArgs e)
     {
         AddNewTarget(MobileLayers.First().Value.MyLocation, true);
     }
-    #endregion
-
     private void ToggleMeasure_Click(object sender, RoutedEventArgs e)
     {
         if (vm.MeasurementMode)
@@ -1081,5 +1177,6 @@ public partial class MapPage : Page
             MapControl.Cursor = Cursors.Arrow;
         }
     }
+    #endregion
 }
 

@@ -2,6 +2,7 @@
 using Mapper_v1.Core;
 using Mapper_v1.Core.Contracts.Services;
 using Mapper_v1.Core.Models;
+using Mapper_v1.Core.Projections;
 using Mapper_v1.Models;
 using Mapper_v1.Projections;
 using System.Collections.ObjectModel;
@@ -208,7 +209,7 @@ public class ConfigService : IConfigService
             DegreeFormat = DegreeFormat.Deg,
             TrailDuration = 0,
             LogDirectory = @"C:\RNav\Logs",
-            MapOverlay = false,
+            MapOverlay = MapOverlayType.None,
             ShowTargets = true,
             SelectedTargetId = -1,
             ChartItems = [],
@@ -218,8 +219,10 @@ public class ConfigService : IConfigService
             TargetSettings = new() { TargetRadius = 10, TargetColor = System.Windows.Media.Colors.Green, TargetOpacity = 0.25f },
             FenceArea = null,
             FencePath = null,
-            FenceInside = true
+            FenceInside = true,
+            ProjectionList = ProjectProjections.GetProjections(),
         };
+        defaults.CurrentProjection = defaults.ProjectionList.FirstOrDefault() ?? "EPSG:6991";
         return defaults;
     }
 

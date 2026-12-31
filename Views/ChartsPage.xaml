@@ -163,7 +163,7 @@
                                              Margin="2" MaxWidth="30" NumericInputMode="Decimal"
                                              InterceptArrowKeys="True" InterceptManualEnter="True"
                                              Minimum="0.1" Interval="0.05" SnapToMultipleOfInterval="False"
-                                             ChangeValueOnTextChanged ="True"
+                                             SyncTextWithValueWhileEditing="True"
                                              TextAlignment="Center" StringFormat="F2"/>
                         </DockPanel>
                         <CheckBox IsChecked="{Binding LineWidth}" Content="Inverse Colors:"/>
@@ -206,7 +206,14 @@
                             <Button Content="Save Charts" Command="{Binding ExportChartsCommand}"/>
                         </StackPanel>
                         <StackPanel DockPanel.Dock="Top">
-                            <CheckBox IsChecked="{Binding MapSettings.MapOverlay}" Content="OSM Map Overlay" Margin="7,5"/>
+                            <DockPanel LastChildFill="False">
+                                <TextBlock Text="Map Overlay" 
+                                           VerticalAlignment="Center"
+                                           Margin="10,0,5,0"/>
+                                <ComboBox SelectedItem="{Binding MapSettings.MapOverlay, Mode=TwoWay}" 
+                                      ItemsSource="{help:Enum {x:Type model:MapOverlayType}}" 
+                                      Width="150"  Margin="7,5"/>
+                            </DockPanel>
                             <CheckBox IsChecked="{Binding MapSettings.ShowTargets}" Content="Targets" Margin="7,5"/>
                             <Separator Background="{StaticResource MahApps.Brushes.Accent3}"/>
                         </StackPanel>

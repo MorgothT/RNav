@@ -12,6 +12,7 @@ using Mapper_v1.Models;
 using Mapper_v1.Views;
 using Mapsui;
 using Mapsui.Projections;
+using MarteamUserControls.Models;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -24,11 +25,8 @@ public partial class MapViewModel : ObservableObject, INavigationAware
 {
     public WktProjections Projection = new WktProjections();
     public MapSettings MapSettings => _configService.MapConfig;
-    //[ObservableProperty]
-    //private MapSettings mapSettings = new MapSettings().GetMapSettings();
     public MobileSettings MobileSettings => _configService.MobileConfig;
-    //[ObservableProperty]
-    //private MobileSettings mobileSettings = new();
+
     [ObservableProperty]
     private Dictionary<string, object> data = new();
     [ObservableProperty]
@@ -47,8 +45,8 @@ public partial class MapViewModel : ObservableObject, INavigationAware
     private bool fenceAlarmActive;
     [ObservableProperty]
     private bool loggingEnabled = false;
-    //private PropertyChangedEventHandler mobileDataChanged;
-
+    [ObservableProperty]
+    private ObservableCollection<NotificationItem> notifications = new();
 
     private string ProjectCRS;
     private Target currentTarget;
@@ -63,7 +61,6 @@ public partial class MapViewModel : ObservableObject, INavigationAware
     // to cleanly find and remove them when unbinding the view.
     private readonly Dictionary<Guid, PropertyChangedEventHandler> _propertyHandlers = new();
     private readonly Dictionary<Guid, string> _fenceOffendersById = new();
-
     private readonly IConfigService _configService;
     private readonly IRawLogger _rawLogger;
     public MapViewModel(IConfigService configService, IRawLogger rawLogger)
@@ -75,7 +72,6 @@ public partial class MapViewModel : ObservableObject, INavigationAware
         Mobiles = MobileSettings.Mobiles;
         //_primeryMobileId = Mobiles.FirstOrDefault(m => m.IsPrimery)?.Id ?? Guid.Empty;
     }
-
     private void InitProjection()
     {
         int epsg = int.Parse(MapSettings.CurrentProjection.Split(':')[1]);
@@ -94,11 +90,6 @@ public partial class MapViewModel : ObservableObject, INavigationAware
             Projection.Project(ProjectCRS, "EPSG:4326", p);
             return (p.Y, p.X); // Mapsui.MPoint: X=lon, Y=lat
         };
-    }
-    private void InitDataView()
-    {
-        // Load the data view items from the settings
-        LoadDataViewItems();
     }
     private async Task InitMobilesAsync()
     {
@@ -201,23 +192,6 @@ public partial class MapViewModel : ObservableObject, INavigationAware
                 };
                 _propertyHandlers[mobile.Id] = handler;
                 mobile.Data.PropertyChanged += handler;
-                //StatusUpdated;
-                //mobileDataChanged = (sender, e) =>
-                //{
-                //    // Handle property changes in the mobile's data
-                //    if (e.PropertyName == nameof(Position))
-                //    {
-                //        OnMobilePositionChanged(mobile.Id, mobile.Data.Position);
-                //        // Notify UI about position change
-                //    }
-                //    else if (e.PropertyName == nameof(Motion))
-                //    {
-                //        OnMobileHeadingChanged(mobile.Id, mobile.Data.Motion.Heading);
-                //    }
-                //    // Update the data view for this mobile
-                //    UpdateDataView(mobile.Id);
-                //};
-                //mobile.Data.PropertyChanged += mobileDataChanged;
             }
         }
         catch (Exception ex)
@@ -227,10 +201,64 @@ public partial class MapViewModel : ObservableObject, INavigationAware
         _primeryMobileId = Mobiles.FirstOrDefault(m => m.IsPrimery)?.Id ?? Guid.Empty;
         MobilesReady?.Invoke();
     }
-
     private void StatusUpdated(Guid id, string status)
     {
-        Debug.WriteLine($"Mobile {Mobiles.First(m => m.Id == id).Name}: {status}");
+        var mobileName = Mobiles?.FirstOrDefault(m => m.Id == id)?.Name ?? id.ToString();
+        Debug.WriteLine($"Mobile {mobileName}: {status}");
+
+        if (!status.Contains("Connection failed:", StringComparison.OrdinalIgnoreCase)
+            && !status.Contains("Connection lost:", StringComparison.OrdinalIgnoreCase)
+            && !status.Contains("Disconnection failed:", StringComparison.OrdinalIgnoreCase)
+            && !status.Contains("No data received", StringComparison.OrdinalIgnoreCase))
+        {
+            //TODO: check why this didn't close when adding notifications at the start (or multiple)
+            Notify($"{mobileName}: {status}", NotificationSeverity.Info);
+            if (status.Contains("Data reception resumed"))
+            {
+                var warning = Notifications.FirstOrDefault(n => n.Severity == NotificationSeverity.Warning && n.Message.Contains("No data received", StringComparison.OrdinalIgnoreCase));
+                if (warning is not null)
+                    DeNotify(warning);
+            }
+            return;
+        }
+        // TODO: Add a warning/error status bar ui
+        if (status.Contains("No data received", StringComparison.OrdinalIgnoreCase))
+        {
+            Notify($"{mobileName}: {status}", NotificationSeverity.Warning);
+            return;
+        }
+        Notify($"{mobileName}: {status}", NotificationSeverity.Error);
+        //var dispatcher = Application.Current?.Dispatcher;
+        //if (dispatcher == null || dispatcher.HasShutdownStarted)
+        //{
+        //    return;
+        //}
+
+        //dispatcher.BeginInvoke(new Action(() => MessageBox.Show(
+        //    $"{mobileName}: {status}",
+        //    "Device connection warning",
+        //    MessageBoxButton.OK,
+        //    MessageBoxImage.Warning)));
+    }
+    public void Notify(string message, NotificationSeverity severity = NotificationSeverity.Error)
+    {
+        Application.Current.Dispatcher.Invoke(() =>
+        {
+            if (!Notifications.Any(n => n.Message == message && n.Severity == severity))
+            {
+                Notifications.Add(new NotificationItem(message, severity));
+            }
+        });
+    }
+    public void DeNotify(NotificationItem notification)
+    {
+        Application.Current.Dispatcher.InvokeAsync(() =>
+        {
+            if (Notifications.Contains(notification))
+            {
+                Notifications.Remove(notification);
+            }
+        });
     }
 
     private void UpdateDataView(Guid id)
@@ -300,12 +328,10 @@ public partial class MapViewModel : ObservableObject, INavigationAware
             }
         }
     }
-
     private void OnMobileHeadingChanged(Guid mobileId, double heading)
     {
         HeadingChanged?.Invoke(mobileId);
     }
-
     private void OnMobilePositionChanged(Guid mobileId, Position position)
     {
         TimedPoint currentLocation = new TimedPoint(position.East, position.North, Mobiles.Single(m => m.Id == mobileId).Data.Time.DateTime.ToLocalTime());
@@ -378,7 +404,6 @@ public partial class MapViewModel : ObservableObject, INavigationAware
                     FenceOffenders.RemoveAt(offenderIndex);
                 }
             }
-
             FenceAlarmActive = FenceOffenders.Count > 0;
         }
 
@@ -404,35 +429,12 @@ public partial class MapViewModel : ObservableObject, INavigationAware
     private void LogLocation(Guid mobileId, TimedPoint point)
     {
         string mobileName = Mobiles.FirstOrDefault(m => m.Id == mobileId)?.Name ?? "UnknownMobile";
-        string logPath = @$"{MapSettings.LogDirectory}\{DateTime.Today.ToString("yyyyMMdd")}_{mobileName}.log";
+        string logPath = @$"{MapSettings.LogDirectory}\{DateTime.Today:yyyyMMdd}_{mobileName}.log";
         if (!Directory.Exists(MapSettings.LogDirectory))
         {
             Directory.CreateDirectory(MapSettings.LogDirectory);
         }
-        //var mobileData = Mobiles.Where(m => m.IsPrimery).FirstOrDefault().Data;
-        //MPoint gpsPoint = new MPoint(mobileData.Position.Longitude, mobileData.Position.Latitude);
-        //ProjectionDefaults.Projection.Project("EPSG:4326", ProjectCRS, gpsPoint);
-        //// Create a new TimedPoint with the projected coordinates and the local time
-        //TimedPoint point = new TimedPoint(gpsPoint.X, gpsPoint.Y, mobileData.Time.DateTime.ToLocalTime());
         File.AppendAllText(logPath, $"{point}\n");
-    }
-
-    /// <summary>
-    /// Logging vessel trail to file using WGS84 -> Project projection
-    /// </summary>
-    private void LogLocation()
-    {
-        string logPath = @$"{MapSettings.LogDirectory}\{DateTime.Today.ToString("yyyyMMdd")}.log";
-        if (!Directory.Exists(MapSettings.LogDirectory))
-        {
-            Directory.CreateDirectory(MapSettings.LogDirectory);
-        }
-        var mobileData = Mobiles.Where(m => m.IsPrimery).FirstOrDefault().Data;
-        MPoint gpsPoint = new MPoint(mobileData.Position.Longitude, mobileData.Position.Latitude);
-        ProjectionDefaults.Projection.Project("EPSG:4326", ProjectCRS, gpsPoint);
-        // Create a new TimedPoint with the projected coordinates and the local time
-        TimedPoint point = new TimedPoint(gpsPoint.X, gpsPoint.Y, mobileData.Time.DateTime.ToLocalTime());
-        File.AppendAllText(logPath, $"{point.ToLocalTime()}\n");
     }
     private void LogLine(string data)
     {
@@ -501,7 +503,6 @@ public partial class MapViewModel : ObservableObject, INavigationAware
         }
         ClearDataValues();
     }
-
     private void ClearDataValues()
     {
         foreach (var item in DataViewItems)
@@ -509,12 +510,10 @@ public partial class MapViewModel : ObservableObject, INavigationAware
             item.Value = null; // Clear the value for each item
         }
     }
-
     private void SaveDataViewItems()
     {
         DataViewSettings.SaveDataViewSettings(DataViewItems);
     }
-
     private void AddDefaultDataViewItems()
     {
         DataViewItems.Add(new DataViewItem("LOGGING", typeof(bool), DataViewItem.SystemId, false));
@@ -603,11 +602,8 @@ public partial class MapViewModel : ObservableObject, INavigationAware
     public void OnNavigatedTo(object parameter)
     {
         InitMobiles();
-        //_ = InitMobilesAsync();
-        InitDataView();
+        LoadDataViewItems();
         InitProjection();
-        //MapSettings = MapSettings.GetMapSettings();
-        //MobileSettings = new MobileSettings();
     }
     public void OnNavigatedFrom()
     {

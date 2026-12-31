@@ -10,29 +10,34 @@
     xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls" 
     xmlns:viewmodels="clr-namespace:Mapper_v1.ViewModels"
     xmlns:controls="clr-namespace:Mapper_v1.Controls"
+    xmlns:help="clr-namespace:Mapper_v1.Helpers"
+    xmlns:model ="clr-namespace:Mapper_v1.Models"
+    xmlns:conv ="clr-namespace:Mapper_v1.Converters"
+    xmlns:marteam="clr-namespace:MarteamUserControls.Controls;assembly=MarteamUserControls"
     d:DataContext="{d:DesignInstance Type=viewmodels:MapViewModel}"
     mc:Ignorable="d"
     d:DesignHeight="450" d:DesignWidth="800" Unloaded="Page_Unloaded" Loaded="Page_Loaded">
-    <!--<Page.Resources>
-        <Label x:Key="NoseUpOn" FontFamily="RNav" Content="&#xE71f;"
-               FontSize="24" FontWeight="Light"/>
-        <Label x:Key="NoseUpOff" FontFamily="RNav" Content="&#xE705;"
-               FontSize="24" FontWeight="Light"/>
-    </Page.Resources>-->
-    <Grid>
+    <Page.Resources>
+        <conv:EnumToBooleanConverter x:Key="EnumBoolConv" EnumType="{x:Type model:MapOverlayType}"/>
+    </Page.Resources>
+    <Grid Margin="3">
         <Grid.RowDefinitions>
-            <RowDefinition Height="48" />
+            <RowDefinition Height="auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="auto" />
         </Grid.RowDefinitions>
-        <TextBlock
-            Style="{StaticResource PageTitleStyle}"
-            Margin="{StaticResource MediumLeftMargin}"
-            Text="{x:Static properties:Resources.MapPageTitle}" />
-        
+        <marteam:NotificationBarControl Grid.Row="0"
+                                        AutoDismissDelay="0:0:5" 
+                                        ItemsSource="{Binding Notifications}"/>
+        <!--<StackPanel Grid.Row="0" Orientation="Horizontal" Height="48">
+            <TextBlock
+                Style="{StaticResource PageTitleStyle}"
+                Margin="{StaticResource MediumLeftMargin}"
+                Text="{x:Static properties:Resources.MapPageTitle}"/>
+            
+        </StackPanel>-->
         <Grid
             Grid.Row="1"
-            Margin="5"
             Background="{DynamicResource MahApps.Brushes.Gray10}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
@@ -42,23 +47,91 @@
             The Mahapps Gray10 color represents where you should place your content.
             Place your content here.
             -->
-            <mah:FlyoutsControl Grid.Row="0" Panel.ZIndex="99" >
-                <mah:Flyout x:Name="NewVersion" Position="Top" CloseButtonVisibility="Collapsed">
-                    <DockPanel LastChildFill="True">
-                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                            <Button Content="Yes" Margin="5"/>
-                            <Button Content="No" Margin="5"/>
-                        </StackPanel>
-                        <TextBlock x:Name="NewVersionText"/>
-                    </DockPanel>
-                </mah:Flyout>
-                <mah:Flyout x:Name="LatestVersion" Position="Top"/>
-            </mah:FlyoutsControl>
+            
             <Grid Grid.Column="0">
                 <mapsui:MapControl x:Name="MapControl" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" 
                                    Background="{StaticResource MahApps.Brushes.Gray10}"/>
-                <Border VerticalAlignment="Top" HorizontalAlignment="Left">
+                <Border VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
                     <DockPanel Name="SideBar" LastChildFill="False">
+                        <StackPanel Name="OverlaySelection" Orientation="Horizontal" 
+                                    DockPanel.Dock="Bottom" Margin="{StaticResource XSmallLeftTopRightBottomMargin}"
+                                    VerticalAlignment="Bottom" HorizontalAlignment="Right">
+                            <!--<mah:SplitButton x:Name="OverlayLayersDropDown"
+                                                ToolTip="Overlay Layers"
+                                                ItemsSource="{help:Enum model:MapOverlayType}"
+                                                Margin="1"
+                                                Padding="0">
+                                <mah:SplitButton.ItemContainerStyle>
+                                    <Style TargetType="Button" BasedOn="{StaticResource MahApps.Styles.Button.Chromeless}">
+                                        <Setter Property="IsCheckable" Value="False"/>
+                                        <EventSetter Event="Click" Handler="MenuItem_Click"/>
+                                    </Style>
+                                </mah:SplitButton.ItemContainerStyle>--><!--
+                                <mah:SplitButton.Icon>
+                                    <Label FontFamily="RNav" Content="&#xe71c;"
+                                           FontSize="24"
+                                           FontWeight="Light"/>
+                                </mah:SplitButton.Icon>
+                            </mah:SplitButton>-->
+                            <ToggleButton x:Name="LayerToggleButton"
+                                          Style="{StaticResource MahApps.Styles.Button}"
+                                          Padding="2" Margin="1">
+                                <Label FontFamily="RNav" Content="&#xe71c;"
+                                       FontSize="24"
+                                       FontWeight="Light"/>
+                            </ToggleButton>
+                            <Popup x:Name="LayersPopup"
+                                   PlacementTarget="{Binding ElementName=LayerToggleButton}"
+                                   Placement="Left" VerticalOffset="1"
+                                   StaysOpen="False" AllowsTransparency="True"
+                                   IsOpen="{Binding ElementName=LayerToggleButton, Path=IsChecked}">
+                                <Border Background="{DynamicResource MahApps.Brushes.ThemeBackground}"
+                                        BorderBrush="{DynamicResource MahApps.Brushes.Accent}"
+                                        BorderThickness="1" CornerRadius="4" Padding="2">
+                                    <StackPanel Orientation="Horizontal">
+                                        <StackPanel.Resources>
+                                            
+                                            <Style TargetType="RadioButton" BasedOn="{StaticResource MahApps.Styles.Button}">
+                                                <Setter Property="Margin" Value="3,2"/>
+                                                <Setter Property="Padding" Value="6"/>
+                                                <Setter Property="FontFamily" Value="Segoe Fluent Icons"/>
+                                                <Setter Property="FontSize" Value="16"/>
+                                                <Setter Property="GroupName" Value="MapOverlayLayerGroup"/>
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsChecked" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource MahApps.Brushes.Accent}"/>
+                                                        <Setter Property="Foreground" Value="White"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsChecked" Value="False">
+                                                        <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.Border.NonActive}"/>
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Resources>
+                                        <RadioButton Content="&#xE711;" ToolTip="None"
+                                                     IsChecked="{Binding MapSettings.MapOverlay, 
+                                                                         Converter={StaticResource EnumBoolConv},
+                                                                         ConverterParameter=None}"/>
+                                        <RadioButton Content="&#xE707;" ToolTip="OpenStreetMap"
+                                                     IsChecked="{Binding MapSettings.MapOverlay, 
+                                                                         Converter={StaticResource EnumBoolConv},
+                                                                         ConverterParameter=OpenStreetMap}"/>
+                                        <RadioButton Content="&#xE774;" ToolTip="Satallite"
+                                                     IsChecked="{Binding MapSettings.MapOverlay, 
+                                                                         Converter={StaticResource EnumBoolConv},
+                                                                         ConverterParameter=Satallite}"/>
+                                        <RadioButton Content="&#xE81E;" ToolTip="Hybrid"
+                                                     IsChecked="{Binding MapSettings.MapOverlay,
+                                                                         Converter={StaticResource EnumBoolConv},
+                                                                         ConverterParameter=Hybrid}"/>
+                                        <RadioButton Content="&#xE7E3;" ToolTip="Nautical Charts"
+                                                     IsChecked="{Binding MapSettings.MapOverlay, 
+                                                                         Converter={StaticResource EnumBoolConv},
+                                                                         ConverterParameter=Nautical}"/>
+                                    </StackPanel>
+                                </Border>
+                            </Popup>
+                        </StackPanel>
                         <StackPanel Name="LineControl" Orientation="Horizontal" DockPanel.Dock="Top">
                             <ToggleButton Margin="1" Padding="0" IsChecked="{Binding LoggingEnabled}" Command="{Binding ToggleLoggingCommand}">
                                 <ToggleButton.Style>
@@ -151,6 +224,7 @@
                                 </Label>
                             </ToggleButton>
                         </StackPanel>
+                        
                     </DockPanel>
                 </Border>
                 <Border BorderThickness="6"
@@ -209,7 +283,7 @@
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
-                    <StackPanel>
+                    <StackPanel Name="FanceAlarmPanel">
                         <TextBlock Text="FENCE ALARM"
                                    Foreground="White"
                                    FontWeight="Bold"
@@ -240,26 +314,26 @@
                     </StackPanel>
                 </Border>
             </Grid>
-            <Expander Name="DataDisplayPanel" ExpandDirection="Left" Grid.Column="1">
+            <Expander Name="DataDisplayPanel" ExpandDirection="Left"  Grid.Column="1" >
                 <Expander.Header>
-                    <StackPanel Orientation="Vertical">
+                    <StackPanel Orientation="Horizontal">
                         <Button Command="{Binding OpenDataDisplayDialogCommand}" 
                             Style="{StaticResource MahApps.Styles.Button.Hamburger}"
-                            Margin="{StaticResource ExpanderHeaderThemePadding}"
-                            Width="30" Height="30" HorizontalAlignment="Left" VerticalAlignment="Top">
+                            Padding="5" 
+                            HorizontalAlignment="Left" VerticalAlignment="Top">
                             <TextBlock Text="&#xEB7E;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{DynamicResource MahApps.Brushes.IdealForeground}"/>
                         </Button>
                         <TextBlock Text="Data Display" FontSize="14" Margin="{StaticResource ExpanderHeaderThemePadding}" Foreground="{DynamicResource MahApps.Brushes.IdealForeground}">
-                            <TextBlock.LayoutTransform>
-                                <RotateTransform Angle="90"/>
-                            </TextBlock.LayoutTransform>
+                            <!--<TextBlock.LayoutTransform>
+                                <RotateTransform Angle="0"/>
+                            </TextBlock.LayoutTransform>-->
                         </TextBlock>
                     </StackPanel>
                 </Expander.Header>
                 <controls:DataDisplayControl DataContext="{Binding DataViewItems}"/>
             </Expander>
         </Grid>
-        <StackPanel Orientation="Horizontal" Grid.Row="2" Margin="5,0,5,5">
+        <StackPanel Orientation="Horizontal" Grid.Row="2" Margin="5,3,5,0">
             <TextBlock Text="Cursur X:" VerticalAlignment="Center" Margin="{StaticResource SmallRightMargin}"/>
             <TextBlock x:Name="MousePosX" Text="" VerticalAlignment="Center" FontSize="14" IsEnabled="False" FontWeight="Bold"/>
             <Separator Style="{StaticResource MahApps.Styles.Separator.StatusBar}" Margin="{StaticResource SmallLeftRightMargin}"/>

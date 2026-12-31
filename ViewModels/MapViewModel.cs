@@ -12,6 +12,7 @@ using Mapper_v1.Models;
 using Mapper_v1.Views;
 using Mapsui;
 using Mapsui.Projections;
+using MarteamUserControls.Models;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -44,6 +45,8 @@ public partial class MapViewModel : ObservableObject, INavigationAware
     private bool fenceAlarmActive;
     [ObservableProperty]
     private bool loggingEnabled = false;
+    [ObservableProperty]
+    private ObservableCollection<NotificationItem> notifications = new();
 
     private string ProjectCRS;
     private Target currentTarget;
@@ -208,21 +211,56 @@ public partial class MapViewModel : ObservableObject, INavigationAware
             && !status.Contains("Disconnection failed:", StringComparison.OrdinalIgnoreCase)
             && !status.Contains("No data received", StringComparison.OrdinalIgnoreCase))
         {
+            //TODO: check why this didn't close when adding notifications at the start (or multiple)
+            Notify($"{mobileName}: {status}", NotificationSeverity.Info);
+            if (status.Contains("Data reception resumed"))
+            {
+                var warning = Notifications.FirstOrDefault(n => n.Severity == NotificationSeverity.Warning && n.Message.Contains("No data received", StringComparison.OrdinalIgnoreCase));
+                if (warning is not null)
+                    DeNotify(warning);
+            }
             return;
         }
         // TODO: Add a warning/error status bar ui
-        var dispatcher = Application.Current?.Dispatcher;
-        if (dispatcher == null || dispatcher.HasShutdownStarted)
+        if (status.Contains("No data received", StringComparison.OrdinalIgnoreCase))
         {
+            Notify($"{mobileName}: {status}", NotificationSeverity.Warning);
             return;
         }
-        
-        dispatcher.BeginInvoke(new Action(() => MessageBox.Show(
-            $"{mobileName}: {status}",
-            "Device connection warning",
-            MessageBoxButton.OK,
-            MessageBoxImage.Warning)));
+        Notify($"{mobileName}: {status}", NotificationSeverity.Error);
+        //var dispatcher = Application.Current?.Dispatcher;
+        //if (dispatcher == null || dispatcher.HasShutdownStarted)
+        //{
+        //    return;
+        //}
+
+        //dispatcher.BeginInvoke(new Action(() => MessageBox.Show(
+        //    $"{mobileName}: {status}",
+        //    "Device connection warning",
+        //    MessageBoxButton.OK,
+        //    MessageBoxImage.Warning)));
     }
+    public void Notify(string message, NotificationSeverity severity = NotificationSeverity.Error)
+    {
+        Application.Current.Dispatcher.Invoke(() =>
+        {
+            if (!Notifications.Any(n => n.Message == message && n.Severity == severity))
+            {
+                Notifications.Add(new NotificationItem(message, severity));
+            }
+        });
+    }
+    public void DeNotify(NotificationItem notification)
+    {
+        Application.Current.Dispatcher.InvokeAsync(() =>
+        {
+            if (Notifications.Contains(notification))
+            {
+                Notifications.Remove(notification);
+            }
+        });
+    }
+
     private void UpdateDataView(Guid id)
     {
         // Find the mobile by ID

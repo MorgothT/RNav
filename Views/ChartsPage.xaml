@@ -163,7 +163,7 @@
                                              Margin="2" MaxWidth="30" NumericInputMode="Decimal"
                                              InterceptArrowKeys="True" InterceptManualEnter="True"
                                              Minimum="0.1" Interval="0.05" SnapToMultipleOfInterval="False"
-                                             ChangeValueOnTextChanged ="True"
+                                             SyncTextWithValueWhileEditing="True"
                                              TextAlignment="Center" StringFormat="F2"/>
                         </DockPanel>
                         <CheckBox IsChecked="{Binding LineWidth}" Content="Inverse Colors:"/>
